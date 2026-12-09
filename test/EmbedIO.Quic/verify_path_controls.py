@@ -64,7 +64,7 @@ class PathPeer(CertificatePeer):
                 frame.push_bytes(challenge)
                 path = self._quic._network_paths[0]
                 path.is_validated, path.local_challenge_sent = False, True
-                self._quic._add_local_challenge(challenge, path)
+                path.local_challenges.append(challenge)
                 self.challenge_sent = True
         self._quic._write_ping_frame = write_probe
     def connection_made(self, transport):

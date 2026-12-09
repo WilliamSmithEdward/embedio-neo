@@ -43,6 +43,7 @@ class DatagramRelay(asyncio.DatagramProtocol):
         self.server = server
         self.mode = mode
         self.server_initial = 0
+        self.client_initial = 0
         self.server_short = 0
         self.client_short = 0
         self.dropped = 0
@@ -63,7 +64,8 @@ class DatagramRelay(asyncio.DatagramProtocol):
             if not long_header:
                 self.server_short += 1
             # Select response-sized encrypted packets; ordinal counts can select only ACKs.
-            drop = (self.mode == "loss-initial" and self.server_initial == 2 and packet_type == 0
+            # Each client Initial triggers a server Initial ACK before the server's CRYPTO Initial.
+            drop = (self.mode == "loss-initial" and self.server_initial == self.client_initial + 1 and packet_type == 0
                     or self.mode == "loss-handshake" and packet_type == 2
                     or self.mode == "loss-stream" and len(data) > 512 and not long_header)
             if drop and self.dropped < (3 if self.mode == "loss-stream" else 1):
@@ -80,6 +82,8 @@ class DatagramRelay(asyncio.DatagramProtocol):
             self.client = address
         if address != self.client:
             return
+        if data and (data[0] & 0x80) and ((data[0] >> 4) & 3) == 0:
+            self.client_initial += 1
         if data and not data[0] & 0x80:
             self.client_short += 1
             if self.mode == "loss-ack" and self.client_short == 2:

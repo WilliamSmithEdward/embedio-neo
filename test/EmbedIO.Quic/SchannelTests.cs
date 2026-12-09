@@ -63,6 +63,7 @@ namespace EmbedIO.Quic
                 }
 
                 FirstFlight(certificate);
+                HelloRetryRequest(certificate);
 
                 foreach (var fragmented in new[] { false, true }) FailedHandshake(certificate, fragmented);
 
@@ -126,6 +127,93 @@ namespace EmbedIO.Quic
                 }
 
                 QuicFuzzChecks.Require(found, "native-tls-extension-present");
+            }
+
+            Released();
+        }
+
+        private static void HelloRetryRequest(SchannelTestCertificate certificate)
+        {
+            var parameters = Enumerable
+                .Repeat((byte)0x5a, 32)
+                .ToArray();
+            var hrrRandom = Convert.FromHexString("CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C");
+            byte[] expectedAlpn = [0, 3, 2, (byte)'h', (byte)'3'];
+
+            using (var tls = certificate.Create(parameters, "h3"))
+            {
+                var first = TlsHelloTests.Create(
+                    [],
+                    (43, [2, 3, 4]),
+                    (10, [0, 2, 0, 23]),
+                    (13, [0, 4, 8, 4, 4, 3]),
+                    (51, [0, 0]),
+                    (16, [0, 3, 2, (byte)'h', (byte)'3'])
+                );
+                tls.Add(0, 0, first);
+                tls.Pump();
+                QuicFuzzChecks.Require(
+                    tls.ReadKeys[1] == null
+                        && tls.WriteKeys[1] == null
+                        && tls.AlertCode == null
+                        && tls.Output.Count == 1
+                        && tls.Output.Peek().Level == 0
+                        && tls.Output.Peek().Bytes.Length >= 38
+                        && tls.Output.Peek().Bytes[0] == 2
+                        && tls.Output.Peek().Bytes.AsSpan(6, 32).SequenceEqual(hrrRandom),
+                    "native-tls-hello-retry-request"
+                );
+                tls.Output.Clear();
+                tls.Add(0, (ulong)first.Length, TlsHelloTests.NativeHello([], "h3"));
+                tls.Pump();
+                QuicFuzzChecks.Require(
+                    tls.ReadKeys[1] != null
+                        && tls.WriteKeys[1] != null
+                        && tls.WriteKeys[2] != null
+                        && !tls.Established
+                        && tls.AlertCode == null,
+                    "native-tls-hrr-second-flight"
+                );
+                var extensions = tls.Output
+                    .Single(message => message.Bytes[0] == 8)
+                    .Bytes.AsSpan(6);
+                var foundParameters = false;
+                var foundAlpn = false;
+
+                while (!extensions.IsEmpty)
+                {
+                    var type = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(extensions);
+                    var length = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(extensions[2..]);
+
+                    if (type == 57)
+                    {
+                        QuicFuzzChecks.Require(
+                            !foundParameters
+                                && extensions
+                                    .Slice(4, length)
+                                    .SequenceEqual(parameters),
+                            "native-tls-hrr-extension-bytes"
+                        );
+                        foundParameters = true;
+                    }
+
+                    else if (type == 16)
+                    {
+                        QuicFuzzChecks.Require(
+                            !foundAlpn
+                                && extensions
+                                    .Slice(4, length)
+                                    .SequenceEqual(expectedAlpn),
+                            "native-tls-hrr-alpn-bytes"
+                        );
+                        foundAlpn = true;
+                    }
+
+                    extensions = extensions[(4 + length)..];
+                }
+
+                QuicFuzzChecks.Require(foundParameters, "native-tls-hrr-extension-present");
+                QuicFuzzChecks.Require(foundAlpn, "native-tls-hrr-alpn-present");
             }
 
             Released();

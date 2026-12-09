@@ -132,7 +132,9 @@ async def case(args, mode, client, allowed):
         config = configuration(output / 'certificate.pem', 'localhost')
         if selected_client != 'missing':
             source = 'client' if selected_client in ('mismatch', 'missing-intermediate', 'malformed', 'unsupported-key') else selected_client
-            config.load_cert_chain(str(output / (source + '.pem')), str(output / (('other' if selected_client == 'mismatch' else source) + '.key')))
+            config.load_cert_chain(str(output / (source + '.pem')), str(output / (source + '.key')))
+            if selected_client == 'mismatch':
+                config.private_key = serialization.load_pem_private_key((output / 'other.key').read_bytes(), password=None)
             if selected_client == 'missing-intermediate':
                 config.certificate_chain = []
             if selected_client == 'malformed':

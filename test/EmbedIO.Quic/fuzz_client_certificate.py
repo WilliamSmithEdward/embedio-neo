@@ -72,7 +72,9 @@ async def main(args):
     def open_peer(payload=None, mismatch=False, wait_connected=True):
         config = configuration(args.output / 'certificate.pem', 'localhost')
         config.quic_logger = QuicLogger() if payload is not None else None
-        config.load_cert_chain(str(args.output / 'client.pem'), str(args.output / ('other.key' if mismatch else 'client.key')))
+        config.load_cert_chain(str(args.output / 'client.pem'), str(args.output / 'client.key'))
+        if mismatch:
+            config.private_key = serialization.load_pem_private_key((args.output / 'other.key').read_bytes(), password=None)
         if payload is not None:
             class CertificateBytes:
                 def public_bytes(self, encoding):

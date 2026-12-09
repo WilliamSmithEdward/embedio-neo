@@ -123,7 +123,7 @@ async def case(args, cipher, length, invalid=None):
         assert report.get("healthRequests") == (2 if invalid else 34), report
         for entry in trace.to_dict()["traces"]:
             for event in entry["events"]:
-                if event["name"] == "transport:packet_received":
+                if event["name"] == "quic:packet_received":
                     for frame in event["data"].get("frames", []):
                         if frame.get("frame_type") == "retire_connection_id":
                             retired.add(frame["sequence_number"])
