@@ -24,6 +24,7 @@ namespace EmbedIO
         private bool _acceptBrowserDraft02 = true;
         private bool _acceptBrowserDraft14 = true;
         private TimeSpan? _datagramMaximumAge;
+        private int? _datagramCongestionFloor;
 
         /// <summary>
         /// Gets or sets how many sessions one HTTP/3 connection may hold at once. The default is 1.
@@ -137,6 +138,40 @@ namespace EmbedIO
                     throw new ArgumentOutOfRangeException(nameof(value));
 
                 _datagramMaximumAge = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets how many bytes may be in flight on a connection while it still sends a datagram that
+        /// its congestion window would hold back. The default is <see langword="null"/>: datagrams obey the
+        /// congestion controller alone, as RFC 9221 requires.
+        /// </summary>
+        /// <remarks>
+        /// <para>Each loss halves the congestion window, down to two packets. On a path with random loss,
+        /// such as Wi-Fi or mobile, the window then stays small although the path is not congested, and
+        /// a real-time flow of datagrams falls behind. With a floor, a datagram still goes out while the
+        /// bytes in flight, its own packet included, stay within the floor. Stream data never uses it.</para>
+        /// <para>The floor applies only while the smoothed round-trip time exceeds the minimum by at most a
+        /// quarter of it, or 5 ms. A filling bottleneck queue raises the round-trip time, and datagrams then
+        /// obey the window alone; random loss does not. Bytes in flight never exceed the larger of the window
+        /// and the floor. A datagram queued behind stream data that the window holds back still waits.</para>
+        /// <para>This departs from RFC 9221 section 5.4, which subjects datagrams to the connection's
+        /// congestion control. Use it only for low-rate flows such as audio, together with
+        /// <see cref="DatagramMaximumAge"/>, and keep it small: a few packets suffice.</para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">This property is being set, and the options are locked.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The value is less than 1,200 or greater than 65,536.</exception>
+        public int? DatagramCongestionFloor
+        {
+            get => _datagramCongestionFloor;
+            set
+            {
+                EnsureConfigurationNotLocked();
+
+                if (value is { } floor && (floor < 1200 || floor > 65536))
+                    throw new ArgumentOutOfRangeException(nameof(value));
+
+                _datagramCongestionFloor = value;
             }
         }
 

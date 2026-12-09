@@ -18,9 +18,16 @@ namespace EmbedIO.Quic
         // unsent once it has waited longer, since real-time payloads expire.
         internal double DatagramMaximumAgeMilliseconds { get; init; }
 
+        // Zero leaves datagrams to the congestion controller alone. A positive floor also lets a
+        // datagram out while no more than this many bytes are in flight, so a low-rate real-time
+        // flow keeps going after random loss collapses the window, as long as the RTT shows no
+        // queue. It departs from RFC 9221 section 5.4 and is therefore opt-in.
+        internal int DatagramCongestionFloor { get; init; }
+
         internal void Validate()
         {
             ArgumentOutOfRangeException.ThrowIfNegative(DatagramMaximumAgeMilliseconds);
+            ArgumentOutOfRangeException.ThrowIfNegative(DatagramCongestionFloor);
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundBidirectionalStreams, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(InboundBidirectionalStreams, 1024);
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundUnidirectionalStreams, 1);

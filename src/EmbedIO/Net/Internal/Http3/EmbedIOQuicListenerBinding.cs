@@ -52,6 +52,7 @@ namespace EmbedIO.Net.Internal.Http3
         private readonly Task _loop;
         private readonly EmbedIOQuicTlsFactory? _tls;
         private readonly double _datagramMaximumAgeMilliseconds;
+        private readonly int _datagramCongestionFloor;
         private readonly object _lifetime = new();
         private Task? _shutdown;
         private Task? _acceptanceStopped;
@@ -85,21 +86,24 @@ namespace EmbedIO.Net.Internal.Http3
         { }
 
         internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, EmbedIOQuicTlsFactory tls, bool validateAddresses)
-            : this(endpoint, tls, validateAddresses, null)
+            : this(endpoint, tls, validateAddresses, null, null)
         { }
 
-        // A positive datagramMaximumAge drops each unreliable datagram its connection could not send in time.
+        // A positive datagramMaximumAge drops each unreliable datagram its connection could not send in time;
+        // a datagramCongestionFloor lets datagrams out while fewer bytes are in flight, whatever the window.
         internal EmbedIOQuicListenerBinding(
             IPEndPoint endpoint,
             EmbedIOQuicTlsFactory tls,
             bool validateAddresses,
-            TimeSpan? datagramMaximumAge
+            TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor
         ) : this(
             endpoint,
             (tls ?? throw new ArgumentNullException(nameof(tls))).Create,
             validateAddresses,
             tls,
-            datagramMaximumAge
+            datagramMaximumAge,
+            datagramCongestionFloor
         )
         { }
 
@@ -108,7 +112,7 @@ namespace EmbedIO.Net.Internal.Http3
             IPEndPoint endpoint,
             Func<byte[], TlsSession> createTls,
             bool validateAddresses
-        ) : this(endpoint, createTls, validateAddresses, null, null)
+        ) : this(endpoint, createTls, validateAddresses, null, null, null)
         { }
 
         private EmbedIOQuicListenerBinding(
@@ -116,13 +120,15 @@ namespace EmbedIO.Net.Internal.Http3
             Func<byte[], TlsSession> createTls,
             bool validateAddresses,
             EmbedIOQuicTlsFactory? tls,
-            TimeSpan? datagramMaximumAge
+            TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor
         )
         {
             ArgumentNullException.ThrowIfNull(endpoint);
             ArgumentNullException.ThrowIfNull(createTls);
             _tls = tls;
             _datagramMaximumAgeMilliseconds = datagramMaximumAge?.TotalMilliseconds ?? 0;
+            _datagramCongestionFloor = datagramCongestionFloor ?? 0;
             _socket = new Socket(endpoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
 
             try
@@ -261,7 +267,8 @@ namespace EmbedIO.Net.Internal.Http3
                     InboundUnidirectionalStreams = 16,
                     IdleTimeoutMilliseconds = 60000,
                     SharePackets = true,
-                    DatagramMaximumAgeMilliseconds = _datagramMaximumAgeMilliseconds
+                    DatagramMaximumAgeMilliseconds = _datagramMaximumAgeMilliseconds,
+                    DatagramCongestionFloor = _datagramCongestionFloor
                 },
                 connectionIds: owner.ConnectionIds,
                 retry: owner.Retry

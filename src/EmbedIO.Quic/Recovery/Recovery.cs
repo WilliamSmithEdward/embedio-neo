@@ -26,6 +26,9 @@ namespace EmbedIO.Quic
 
         // When an unreliable datagram not yet sent is dropped instead; null keeps it queued.
         internal double? Expires { get; init; }
+
+        // A DATAGRAM frame, the only kind the datagram congestion floor admits.
+        internal bool Datagram { get; init; }
         internal bool Acknowledged { get; set; }
         internal bool Queued { get; set; }
         internal bool ProbePending { get; set; }
@@ -261,6 +264,12 @@ namespace EmbedIO.Quic
         internal int ProbeTimeouts { get; private set; }
         internal int CongestionEvents { get; private set; }
         internal double SmoothedRtt => _smoothedRtt;
+
+        // Whether the path shows no queue: the smoothed RTT exceeds the minimum by at most a quarter
+        // of it, or 5 ms. A growing bottleneck queue raises the RTT, while random loss does not.
+        // Without an RTT sample it is unknown, and false.
+        internal bool QueueingDelayLow =>
+            !double.IsPositiveInfinity(_minimumRtt) && _smoothedRtt <= _minimumRtt + Math.Max(_minimumRtt / 4, 5);
         internal double KeyRetention => 3 * (_smoothedRtt + Math.Max(4 * _variation, 1) + MaximumAckDelay);
         internal double MaximumAckDelay { get; set; } = 25;
         internal bool HandshakeConfirmed { get; set; }

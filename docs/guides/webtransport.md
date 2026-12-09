@@ -51,6 +51,7 @@ var server = new WebServer(options => options
 | `MaximumIncomingStreamsPerSession` | 100 | Streams the peer may open in one session in each direction before earlier ones finish, 1 to 1024. |
 | `AcceptBrowserDraft02` | `true` | Also accept the draft-02 handshake browsers use. Set `false` to accept draft-16 only. |
 | `DatagramMaximumAge` | `null` | How long an unsent datagram may wait in its connection's send queue, up to one minute. An older one is dropped unsent. `null` keeps datagrams until they can be sent. |
+| `DatagramCongestionFloor` | `null` | Bytes in flight, 1,200 to 65,536, up to which a datagram is sent even when the congestion window is full, while the RTT shows no queue. Departs from RFC 9221; see [Datagrams](#datagrams). |
 
 The settings are locked when the server is created. A server without
 `WithWebTransport` advertises nothing and serves the same requests as before.
@@ -249,6 +250,17 @@ real-time media such as 20 ms audio frames, a late frame is worth less than none
 `DatagramMaximumAge` (for example 60 ms) so the connection drops a datagram that has
 waited longer instead of sending it late. The age counts from when the connection
 queues the datagram for sending.
+
+On a path with random loss, such as Wi-Fi or mobile, the window can stay at its two-packet
+minimum although the path is not congested, and an audio flow of several packets per round
+trip then waits behind it. `DatagramCongestionFloor` (for example 8192) lets a datagram out
+while the bytes in flight, its own packet included, stay within the floor. It applies only
+while the smoothed RTT exceeds the minimum by at most a quarter of it or 5 ms; a filling
+bottleneck raises the RTT, and datagrams then obey the window alone. Stream data never uses
+the floor, and a datagram queued behind stream data that the window holds back still waits.
+This departs from RFC 9221 section 5.4, which subjects datagrams to the congestion
+controller, so it is off by default. Use it only for low-rate real-time flows, together with
+`DatagramMaximumAge`.
 
 In the browser, Safari 27 exposes only the newer `datagrams.createWritable()`, and
 Chromium only `datagrams.writable`, so a page that sends datagrams should use

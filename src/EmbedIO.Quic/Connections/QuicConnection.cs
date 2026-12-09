@@ -129,6 +129,7 @@ namespace EmbedIO.Quic
         internal int ProbeTimeouts => _recovery.ProbeTimeouts;
         internal int CongestionEvents => _recovery.CongestionEvents;
         internal long BytesInFlight => _recovery.BytesInFlight;
+        internal double CongestionWindow => _recovery.CongestionWindow;
 
         private bool _addressValidated;
         private bool _parametersValidated;
@@ -729,11 +730,13 @@ namespace EmbedIO.Quic
         private double _largestReceivedAt;
 
         // Queues a 1-RTT frame of the stream layer. Only unreliable frames, the DATAGRAM frames,
-        // expire, and only when the limits configure a maximum age.
+        // expire, and only when the limits configure a maximum age; only they may use the
+        // datagram congestion floor.
         internal Delivery QueueApplicationFrame(byte[] bytes, bool reliable)
         {
             var delivery = new Delivery(2, bytes, reliable)
             {
+                Datagram = !reliable,
                 Expires = reliable || _limits.DatagramMaximumAgeMilliseconds == 0
                     ? null
                     : _now + _limits.DatagramMaximumAgeMilliseconds
@@ -798,6 +801,16 @@ namespace EmbedIO.Quic
             }
         }
 
+        // A DATAGRAM frame may go out while the bytes in flight, its packet included, stay within
+        // the configured floor, even when the congestion window or pacing would hold it back. The
+        // floor bounds what it adds: in flight never exceeds the larger of the window and the floor.
+        // It applies only while the RTT shows no queue, so on a congested path, where loss signals
+        // a full bottleneck rather than random loss, datagrams obey the window alone.
+        private bool WithinDatagramFloor(Delivery delivery, int size) =>
+            delivery.Datagram
+            && _recovery.BytesInFlight + size <= _limits.DatagramCongestionFloor
+            && _recovery.QueueingDelayLow;
+
         // The frames that share the packet Drain is building; empty between packets.
         private readonly List<Delivery> _joined = [];
 
@@ -838,6 +851,7 @@ namespace EmbedIO.Quic
                     || frameBytes + next.Bytes.Length > room
                     || (next.Eliciting
                         && !urgent
+                        && !WithinDatagramFloor(next, headerLength + 1 + frameBytes + next.Bytes.Length + 16)
                         && !_recovery.CanSend(headerLength + 1 + frameBytes + next.Bytes.Length + 16, _now, false))
                 )
                     return;
@@ -1027,7 +1041,12 @@ namespace EmbedIO.Quic
                 var size = headerLength + payloadLength + 16;
                 var allowance = path?.Allowance ?? (_addressValidated ? long.MaxValue : ReceivedBytes * 3 - SentBytes);
 
-                if (size > allowance || (delivery.Eliciting && !_recovery.CanSend(size, _now, queue == _urgent)))
+                if (
+                    size > allowance
+                    || (delivery.Eliciting
+                        && !WithinDatagramFloor(delivery, size)
+                        && !_recovery.CanSend(size, _now, queue == _urgent))
+                )
                 {
                     if (path == null || (delivery.Path == null && queue == _pending && (_paths?.Count ?? 0) <= 1))
                         break;

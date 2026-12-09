@@ -5,7 +5,7 @@
     internal static class DatagramExpiryTests
     {
         private static readonly byte[] Original = [1, 2, 3, 4, 5, 6, 7, 8];
-        private static readonly byte[] Client = [9, 10, 11, 12, 13, 14, 15, 16];
+        internal static readonly byte[] Client = [9, 10, 11, 12, 13, 14, 15, 16];
 
         internal static void Run()
         {
@@ -95,17 +95,30 @@
         private static Delivery Datagram(double? expires) =>
             new(2, [.. Wire.Frame(0x31, 3), 1, 2, 3], false) { Expires = expires };
 
-        private static (QuicConnection Connection, double Now) Create(double age)
+        internal static (QuicConnection Connection, double Now) Create(double age, int floor = 0)
         {
             using var keys = PacketKeys.Initial(Original, false);
             var initial = NativeFuzz.Initial(keys, Original, Client, 0, [1]);
+            var tls = new ConnectionCoreTests.ModelTls(false);
             var connection = new QuicConnection(
                 initial,
-                static _ => new ConnectionCoreTests.ModelTls(true),
+                _ => tls,
                 static (port, _) => new StreamEchoApplication(port),
-                limits: new QuicConnectionLimits { SharePackets = true, DatagramMaximumAgeMilliseconds = age }
+                limits: new QuicConnectionLimits
+                {
+                    SharePackets = true,
+                    DatagramMaximumAgeMilliseconds = age,
+                    DatagramCongestionFloor = floor
+                }
             );
             var warm = connection.Receive(initial, 0);
+            // As in a real handshake, the connection is established by the client's Handshake
+            // packet, which also validates its address: the anti-amplification limit no longer
+            // holds the server back.
+            tls.ReadKeys[1] = new PacketKeys(new byte[32]);
+            tls.WriteKeys[1] = new PacketKeys(new byte[32]);
+            tls.AllowEstablishment = true;
+            warm.AddRange(connection.Receive(ConnectionCoreTests.HandshakePacket(connection.ServerId, Client), 1));
             warm.AddRange(connection.Tick(100));
             warm.AddRange(connection.Tick(200));
             ulong largest = 0;

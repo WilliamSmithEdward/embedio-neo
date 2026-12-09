@@ -4996,3 +4996,94 @@ small number of runs.
 - The expiry does not shorten a datagram's wait for the congestion window itself. Whether
   a datagram may be sent beyond the window, which RFC 9221 section 5.4 rules out, is a
   separate question.
+
+## Datagram congestion floor
+
+`DatagramMaximumAge` drops a late datagram but does not shorten its wait for the window.
+On a path with random loss, NewReno halves the window on every loss, down to two packets,
+although the path is not congested; 20 ms audio frames of 644 bytes then wait behind it.
+`WebTransportOptions.DatagramCongestionFloor` lets a datagram out while few bytes are in
+flight, whatever the window, as long as the RTT shows no queue. It departs from RFC 9221
+section 5.4, is off by default and is unreleased.
+
+### Change
+
+- `QuicConnectionLimits.DatagramCongestionFloor`, zero by default, is passed from
+  `WebTransportOptions.DatagramCongestionFloor` through `Http3Listener`,
+  `Http3ListenerBinding.Bind` and `EmbedIOQuicListenerBinding`, like the maximum age.
+  `Validate` refuses a negative value; the public option takes 1,200 to 65,536, or `null`.
+- `QueueApplicationFrame` marks unreliable deliveries, the DATAGRAM frames, with
+  `Delivery.Datagram`. `Drain` and `Join` send such a delivery without consulting
+  `Recovery.CanSend`, so neither the window nor pacing holds it, while the bytes in
+  flight, its packet included, stay within the floor. In flight therefore never exceeds
+  the larger of the window and the floor. The anti-amplification limit still applies.
+- The floor applies only while `Recovery.QueueingDelayLow` holds: the smoothed RTT exceeds
+  the minimum RTT by at most a quarter of it, or 5 ms, and there is an RTT sample. A
+  filling bottleneck raises the RTT and turns the floor off; random loss does not.
+- Stream frames never use the floor. `Drain` still stops at the first delivery the window
+  holds back, so a datagram queued behind such stream data waits.
+
+### Validation
+
+Completed, on Windows 11 with .NET SDK 11.0.100, `global.json` rolled forward locally:
+
+- `DatagramCongestionFloorTests` in `self-test`, six cases on an established connection
+  whose window is filled with stream data: without a floor, in flight stays within the
+  window while 60 datagrams are offered; with a floor, datagrams pass the window and in
+  flight stays within the floor; stream frames ignore the floor; a datagram behind a held
+  stream frame waits; `QueueingDelayLow` is false before an RTT sample, true at the
+  minimum, false after the RTT rises and true again once it falls; a negative floor is
+  refused. With `WithinDatagramFloor` always false, `floor-beyond-window` fails.
+- `DatagramPathSimulation` in `self-test` sends real server connections through a
+  simulated path: a drop-tail bottleneck, 25 ms each way, random loss in both directions,
+  and a model client that acknowledges every second packet or after 25 ms, reporting its
+  ACK delay. Audio is a 644-byte datagram every 20 ms with a 60 ms age; a frame is on time
+  within 150 ms. Means over five seeds, without and with a floor of 8,192 bytes:
+
+  | Scenario | Floor | On time | p50 | p95 | Bulk |
+  |---|---|---|---|---|---|
+  | random loss 2 %, 10 Mbit/s | off | 98.0 % | 26 ms | 40 ms | |
+  | | on | 97.9 % | 26 ms | 26 ms | |
+  | random loss 5 %, 10 Mbit/s | off | 94.0 % | 26 ms | 56 ms | |
+  | | on | 94.8 % | 26 ms | 26 ms | |
+  | 1 Mbit/s shared with a bulk connection, 1 % loss | off | 55.0 % | 135 ms | 249 ms | 724 kbit/s |
+  | | on | 55.0 % | 134 ms | 249 ms | 723 kbit/s |
+  | 200 kbit/s, 16 KiB buffer | off | 1.4 % | 595 ms | 731 ms | |
+  | | on | 1.4 % | 595 ms | 731 ms | |
+  | 200 kbit/s, 4 KiB buffer | off | 20.4 % | 181 ms | 220 ms | |
+  | | on | 20.4 % | 181 ms | 220 ms | |
+
+  It asserts a lower p95 under random loss, at least 95 % of the bulk goodput when shared,
+  no larger backlog when overloaded and no more than 10 % more queue drops with a shallow
+  buffer. Without the RTT condition the shallow buffer saw 256 queue drops instead of 50
+  and 1.4 % instead of 20.4 % on time, and `shallow-queue-drops` fails.
+- `WebTransportOptionsTest`: the default, the range, clearing and locking of the floor.
+- The NUnit suite, 7,607 cases: 7,602 passed and 4 were skipped as before. One case,
+  `TextAndJsonHeadersDescribeActualBytesAndKeepValidCompression`, could not bind its TCP
+  port (`AddressAlreadyInUse`) while another process ran; its six cases passed alone.
+
+An external measurement, not reproducible from this repository, as for the maximum age:
+a Chromium page and the server on one Windows host through a relay with 25 ms one-way
+delay and random UDP loss, tone bursts matched end to end, server to browser. Each
+configuration ran three times; the first round overlapped the NUnit suite.
+
+| Loss | Configuration | Median ms | p95 ms | Dropouts |
+|---|---|---|---|---|
+| 2 % | unpatched | 117, 124, 103 | 154, 148, 114 | 8.5, 5.0, 2.0 % |
+| | 60 ms age | 126, 101, 87 | 234, 125, 111 | 3.7, 2.5, 3.5 % |
+| | 60 ms age, 8,192-byte floor | 122, 120, 124 | 160, 140, 153 | 2.6, 1.0, 2.0 % |
+| 5 % | unpatched | 151, 141, 125 | 365, 208, 158 | 21.7, 11.5, 6.0 % |
+| | 60 ms age | 118, 131, 142 | 133, 151, 153 | 12.5, 2.5, 6.5 % |
+| | 60 ms age, 8,192-byte floor | 111, 102, 87 | 169, 119, 98 | 7.0, 3.0, 3.5 % |
+
+Without loss, dropouts varied from 0 to 5.6 % between runs, so the sample shows a trend
+at 5 % loss, not a measured effect size.
+
+### Left
+
+- `run-quic-development.py`, the native fuzzing, the quic-go and aioquic peers, the
+  Python source-quality gates and PrettyCSharp were not run for this change.
+- Linux and macOS were not tested; the change has no platform-specific code.
+- A queue that stands from the first RTT sample on is part of the minimum RTT, so the
+  RTT condition does not see it and the floor stays on.
+- A datagram behind stream data the window holds back is not reordered ahead of it.

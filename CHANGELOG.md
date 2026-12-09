@@ -8,6 +8,10 @@
   longer than the configured age in its connection's send queue, instead of sending it
   late. After loss shrinks the congestion window, real-time media then stays current.
   The default, `null`, keeps the previous behavior.
+- `WebTransportOptions.DatagramCongestionFloor` lets a datagram out while fewer bytes than
+  the floor are in flight, even when the congestion window is full, as long as the RTT shows
+  no queue. On a path with random loss, low-rate real-time media keeps going after the window
+  collapses. It departs from RFC 9221 section 5.4 and is off by default.
 
 ### Fixed
 

@@ -18,6 +18,8 @@ namespace EmbedIO.Quic
             ConnectionCoreTests.Run();
             PacketSharingTests.Run();
             DatagramExpiryTests.Run();
+            DatagramCongestionFloorTests.Run();
+            DatagramPathSimulation.Run();
 
             foreach (var number in new ulong[]
             {

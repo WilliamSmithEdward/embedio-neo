@@ -425,6 +425,7 @@ which Safari 27 uses (`AcceptBrowserDraft14`, on by default), and EmbedIO.Quic o
 and accepts `reset_stream_at` under both `0x1d` and the earlier `0x17f7586d2cb571`.
 Safari pages need `datagrams.createWritable()`, not `datagrams.writable`. Unreleased:
 `DatagramMaximumAge` drops datagrams that waited too long to send, for real-time media,
+`DatagramCongestionFloor` lets low-rate datagrams past a window collapsed by random loss,
 and wildcard HTTP/3 prefixes accept a translated authority port. See the
 [WebTransport guide](docs/guides/webtransport.md). The independent
 EmbedIO.Quic generic transport core is under `src/EmbedIO.Quic`. Its separate

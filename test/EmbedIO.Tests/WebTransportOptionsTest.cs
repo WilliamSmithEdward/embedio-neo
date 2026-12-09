@@ -20,6 +20,7 @@ namespace EmbedIO.Tests
                 Assert.That(options.AcceptBrowserDraft02, Is.True);
                 Assert.That(options.AcceptBrowserDraft14, Is.True);
                 Assert.That(options.DatagramMaximumAge, Is.Null);
+                Assert.That(options.DatagramCongestionFloor, Is.Null);
             }
         }
 
@@ -38,6 +39,25 @@ namespace EmbedIO.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => _ = new WebTransportOptions { DatagramMaximumAge = TimeSpan.FromMilliseconds(milliseconds) }
             );
+
+        [TestCase(1200)]
+        [TestCase(65536)]
+        public void DatagramCongestionFloorsInsideTheRangeAreKept(int bytes) =>
+            Assert.That(new WebTransportOptions { DatagramCongestionFloor = bytes }.DatagramCongestionFloor, Is.EqualTo(bytes));
+
+        [TestCase(0)]
+        [TestCase(1199)]
+        [TestCase(65537)]
+        public void DatagramCongestionFloorsOutsideTheRangeAreRefused(int bytes) =>
+            Assert.Throws<ArgumentOutOfRangeException>(() => _ = new WebTransportOptions { DatagramCongestionFloor = bytes });
+
+        [Test]
+        public void ADatagramCongestionFloorCanBeCleared()
+        {
+            var options = new WebTransportOptions { DatagramCongestionFloor = 8192 };
+            options.DatagramCongestionFloor = null;
+            Assert.That(options.DatagramCongestionFloor, Is.Null);
+        }
 
         [Test]
         public void ADatagramAgeCanBeCleared()
@@ -134,6 +154,7 @@ namespace EmbedIO.Tests
                 Assert.Throws<InvalidOperationException>(() => settings.MaximumSessionsPerConnection = 2);
                 Assert.Throws<InvalidOperationException>(() => settings.AcceptBrowserDraft14 = false);
                 Assert.Throws<InvalidOperationException>(() => settings.DatagramMaximumAge = TimeSpan.FromSeconds(1));
+                Assert.Throws<InvalidOperationException>(() => settings.DatagramCongestionFloor = 8192);
                 Assert.Throws<InvalidOperationException>(() => options.WebTransport = null);
             }
         }

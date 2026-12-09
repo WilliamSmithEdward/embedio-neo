@@ -35,21 +35,22 @@ namespace EmbedIO.Net.Internal.Http3
             ServerCertificateSource certificates,
             ServerTlsPolicy? policy,
             bool validateAddresses
-        ) => Bind(endpoint, certificates, policy, validateAddresses, null);
+        ) => Bind(endpoint, certificates, policy, validateAddresses, null, null);
 
         internal static Http3ListenerBinding Bind(
             IPEndPoint endpoint,
             ServerCertificateSource certificates,
             ServerTlsPolicy? policy,
             bool validateAddresses,
-            TimeSpan? datagramMaximumAge
+            TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor
         )
         {
             var tls = EmbedIOQuicTls.CreateFactory(certificates, policy);
 
             try
             {
-                return new EmbedIOQuicListenerBinding(endpoint, tls, validateAddresses, datagramMaximumAge);
+                return new EmbedIOQuicListenerBinding(endpoint, tls, validateAddresses, datagramMaximumAge, datagramCongestionFloor);
             }
 
             catch
