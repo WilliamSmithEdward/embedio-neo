@@ -50,6 +50,7 @@ var server = new WebServer(options => options
 | `MaximumSessionsPerConnection` | 1 | Sessions one connection holds at once, 1 to 64. A session request beyond it gets 429 before any handler runs. |
 | `MaximumIncomingStreamsPerSession` | 100 | Streams the peer may open in one session in each direction before earlier ones finish, 1 to 1024. |
 | `AcceptBrowserDraft02` | `true` | Also accept the draft-02 handshake browsers use. Set `false` to accept draft-16 only. |
+| `DatagramMaximumAge` | `null` | How long an unsent datagram may wait in its connection's send queue, up to one minute. An older one is dropped unsent. `null` keeps datagrams until they can be sent. |
 
 The settings are locked when the server is created. A server without
 `WithWebTransport` advertises nothing and serves the same requests as before.
@@ -241,6 +242,13 @@ session has ended. `TrySend` submits a payload without waiting and reports the
 outcome: `Queued`, `Unavailable`, `TooLarge`, `QueueFull` or `Closed`.
 `MaximumPayloadLength` is the current limit after the session identifier. Delivery
 is neither reliable nor ordered.
+
+Datagrams share the connection's congestion control with its streams. After packet
+loss the congestion window shrinks, and queued datagrams wait until it reopens. For
+real-time media such as 20 ms audio frames, a late frame is worth less than none: set
+`DatagramMaximumAge` (for example 60 ms) so the connection drops a datagram that has
+waited longer instead of sending it late. The age counts from when the connection
+queues the datagram for sending.
 
 In the browser, Safari 27 exposes only the newer `datagrams.createWritable()`, and
 Chromium only `datagrams.writable`, so a page that sends datagrams should use

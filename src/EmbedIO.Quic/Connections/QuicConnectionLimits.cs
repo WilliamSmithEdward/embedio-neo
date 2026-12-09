@@ -14,8 +14,13 @@ namespace EmbedIO.Quic
         // soon as it is queued.
         internal bool SharePackets { get; init; }
 
+        // Zero keeps an unreliable datagram queued until it can be sent. A positive age drops it
+        // unsent once it has waited longer, since real-time payloads expire.
+        internal double DatagramMaximumAgeMilliseconds { get; init; }
+
         internal void Validate()
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(DatagramMaximumAgeMilliseconds);
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundBidirectionalStreams, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(InboundBidirectionalStreams, 1024);
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundUnidirectionalStreams, 1);

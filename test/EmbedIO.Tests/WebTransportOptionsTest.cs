@@ -19,7 +19,32 @@ namespace EmbedIO.Tests
                 Assert.That(options.MaximumIncomingStreamsPerSession, Is.EqualTo(100));
                 Assert.That(options.AcceptBrowserDraft02, Is.True);
                 Assert.That(options.AcceptBrowserDraft14, Is.True);
+                Assert.That(options.DatagramMaximumAge, Is.Null);
             }
+        }
+
+        [TestCase(1)]
+        [TestCase(60000)]
+        public void DatagramAgesInsideTheRangeAreKept(int milliseconds) =>
+            Assert.That(
+                new WebTransportOptions { DatagramMaximumAge = TimeSpan.FromMilliseconds(milliseconds) }.DatagramMaximumAge,
+                Is.EqualTo(TimeSpan.FromMilliseconds(milliseconds))
+            );
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        [TestCase(60001)]
+        public void DatagramAgesOutsideTheRangeAreRefused(int milliseconds) =>
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => _ = new WebTransportOptions { DatagramMaximumAge = TimeSpan.FromMilliseconds(milliseconds) }
+            );
+
+        [Test]
+        public void ADatagramAgeCanBeCleared()
+        {
+            var options = new WebTransportOptions { DatagramMaximumAge = TimeSpan.FromSeconds(1) };
+            options.DatagramMaximumAge = null;
+            Assert.That(options.DatagramMaximumAge, Is.Null);
         }
 
         [Test]
@@ -108,6 +133,7 @@ namespace EmbedIO.Tests
                 // The server locked the settings before refusing them.
                 Assert.Throws<InvalidOperationException>(() => settings.MaximumSessionsPerConnection = 2);
                 Assert.Throws<InvalidOperationException>(() => settings.AcceptBrowserDraft14 = false);
+                Assert.Throws<InvalidOperationException>(() => settings.DatagramMaximumAge = TimeSpan.FromSeconds(1));
                 Assert.Throws<InvalidOperationException>(() => options.WebTransport = null);
             }
         }

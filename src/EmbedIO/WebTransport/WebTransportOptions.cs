@@ -23,6 +23,7 @@ namespace EmbedIO
         private int _maximumIncomingStreamsPerSession = 100;
         private bool _acceptBrowserDraft02 = true;
         private bool _acceptBrowserDraft14 = true;
+        private TimeSpan? _datagramMaximumAge;
 
         /// <summary>
         /// Gets or sets how many sessions one HTTP/3 connection may hold at once. The default is 1.
@@ -107,6 +108,35 @@ namespace EmbedIO
             {
                 EnsureConfigurationNotLocked();
                 _acceptBrowserDraft14 = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets how long an unreliable datagram may wait in its connection's send queue before
+        /// the connection drops it unsent. The default is <see langword="null"/>: datagrams wait until
+        /// they can be sent.
+        /// </summary>
+        /// <remarks>
+        /// <para>Datagrams share the connection's congestion control with its streams. After loss the
+        /// congestion window shrinks and a queue of datagrams can build up, so real-time media arrives
+        /// later and later. With a maximum age the connection sends only datagrams that are still
+        /// current; a datagram older than this is dropped as if the network had lost it.</para>
+        /// <para>The age counts from when the connection queues the datagram for sending. It applies to
+        /// every connection of the HTTP/3 listener that uses these options.</para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">This property is being set, and the options are locked.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The value is not positive or is greater than one minute.</exception>
+        public TimeSpan? DatagramMaximumAge
+        {
+            get => _datagramMaximumAge;
+            set
+            {
+                EnsureConfigurationNotLocked();
+
+                if (value is { } age && (age <= TimeSpan.Zero || age > TimeSpan.FromMinutes(1)))
+                    throw new ArgumentOutOfRangeException(nameof(value));
+
+                _datagramMaximumAge = value;
             }
         }
 

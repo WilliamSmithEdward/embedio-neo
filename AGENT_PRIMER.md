@@ -423,7 +423,9 @@ datagrams. It speaks draft-ietf-webtrans-http3-16 and the draft-02 handshake
 Chromium uses, and requires 2.17.0 or later. 2.18.0 and later also speak draft-14,
 which Safari 27 uses (`AcceptBrowserDraft14`, on by default), and EmbedIO.Quic offers
 and accepts `reset_stream_at` under both `0x1d` and the earlier `0x17f7586d2cb571`.
-Safari pages need `datagrams.createWritable()`, not `datagrams.writable`. See the
+Safari pages need `datagrams.createWritable()`, not `datagrams.writable`. Unreleased:
+`DatagramMaximumAge` drops datagrams that waited too long to send, for real-time media,
+and wildcard HTTP/3 prefixes accept a translated authority port. See the
 [WebTransport guide](docs/guides/webtransport.md). The independent
 EmbedIO.Quic generic transport core is under `src/EmbedIO.Quic`. Its separate
 `EmbedIO.Quic.Development` host is under `test/EmbedIO.Quic`, references the actual

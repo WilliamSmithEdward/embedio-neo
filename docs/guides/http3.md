@@ -210,8 +210,10 @@ IPv4 loopback and, when enabled and available, IPv6 loopback. Wildcard hosts use
 configured wildcard address family. Other DNS hosts bind their first resolved
 address; DNS failures do not widen the binding to all interfaces. Routing checks
 the receiving endpoint, authority and path. A prefix on another port cannot match
-a request arriving on this endpoint. Requests outside the registered prefixes get
-404. Multiple listener instances do not currently share the same UDP binding;
+a request arriving on this endpoint. A wildcard prefix (`*` or `+`) accepts any
+authority on its endpoint, as the TCP listener does, so a request whose authority
+names a translated public port still matches; a named prefix must match the
+authority's host and port. Requests outside the registered prefixes get 404. Multiple listener instances do not currently share the same UDP binding;
 combine their prefixes/modules in one WebServer instead.
 
 All bindings must succeed before accept loops start. Failed startup releases its

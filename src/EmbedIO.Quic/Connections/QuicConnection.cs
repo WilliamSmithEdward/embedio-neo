@@ -483,12 +483,7 @@ namespace EmbedIO.Quic
                         _localIds.Activate();
 
                         _streams = new ConnectionStreams(
-                            (bytes, reliable) =>
-                            {
-                                var delivery = new Delivery(2, bytes, reliable);
-                                QueueRepeat(delivery, false);
-                                return delivery;
-                            },
+                            QueueApplicationFrame,
                             _peerMaxData,
                             _peerStreamData,
                             _peerRemoteStreamData,
@@ -733,6 +728,20 @@ namespace EmbedIO.Quic
         // When the largest 1-RTT packet number so far arrived.
         private double _largestReceivedAt;
 
+        // Queues a 1-RTT frame of the stream layer. Only unreliable frames, the DATAGRAM frames,
+        // expire, and only when the limits configure a maximum age.
+        internal Delivery QueueApplicationFrame(byte[] bytes, bool reliable)
+        {
+            var delivery = new Delivery(2, bytes, reliable)
+            {
+                Expires = reliable || _limits.DatagramMaximumAgeMilliseconds == 0
+                    ? null
+                    : _now + _limits.DatagramMaximumAgeMilliseconds
+            };
+            QueueRepeat(delivery, false);
+            return delivery;
+        }
+
         internal void QueueRepeat(Delivery delivery, bool probe)
         {
             if (Phase != ConnectionPhase.Active || delivery.Acknowledged || _recovery.IsDiscarded(delivery.Level))
@@ -812,7 +821,7 @@ namespace EmbedIO.Quic
             {
                 var next = queue.Peek();
 
-                if (!next.Queued || next.Acknowledged)
+                if (!next.Queued || next.Acknowledged || next.Expires <= _now)
                 {
                     queue.Dequeue();
                     visits--;
@@ -971,7 +980,7 @@ namespace EmbedIO.Quic
                 var delivery = queue.Peek();
                 var level = delivery.Level;
 
-                if (!delivery.Queued || delivery.Acknowledged || _recovery.IsDiscarded(level))
+                if (!delivery.Queued || delivery.Acknowledged || _recovery.IsDiscarded(level) || delivery.Expires <= _now)
                 {
                     queue.Dequeue();
                     delivery.Queued = false;

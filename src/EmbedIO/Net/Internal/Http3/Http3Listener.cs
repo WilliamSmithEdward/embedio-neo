@@ -41,7 +41,8 @@ namespace EmbedIO.Net.Internal.Http3
                 endpoint,
                 source,
                 policy,
-                ValidateAddresses
+                ValidateAddresses,
+                WebTransport?.DatagramMaximumAge
             );
             _certificates = certificates ?? throw new ArgumentNullException(nameof(certificates));
             _bodyPolicy = bodyPolicy;
@@ -626,12 +627,14 @@ namespace EmbedIO.Net.Internal.Http3
 
                 var path = WebUtility.UrlDecode(uri.AbsolutePath);
                 var slash = path.EndsWith('/') ? path : path + "/";
+                // As the TCP listener's routes do, a wildcard prefix accepts any authority on its
+                // socket's port: behind port translation the authority names the public port.
                 return prefixes.Any(
                     prefix => prefix.Port == local.Port
-                        && prefix.Port == uri.Port
                         && (prefix.Host is "*"
                             or "+"
-                            || string.Equals(prefix.Host, uri.Host, StringComparison.OrdinalIgnoreCase))
+                            || prefix.Port == uri.Port
+                            && string.Equals(prefix.Host, uri.Host, StringComparison.OrdinalIgnoreCase))
                         && (path.StartsWith(prefix.Path, StringComparison.Ordinal)
                             || slash.StartsWith(prefix.Path, StringComparison.Ordinal))
                 );

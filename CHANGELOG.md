@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- `WebTransportOptions.DatagramMaximumAge` drops an unreliable datagram that has waited
+  longer than the configured age in its connection's send queue, instead of sending it
+  late. After loss shrinks the congestion window, real-time media then stays current.
+  The default, `null`, keeps the previous behavior.
+
+### Fixed
+
+- The HTTP/3 listener matches a request to a wildcard prefix (`*` or `+`) by the port it
+  arrived on, as the TCP listener does. A request whose authority names a translated
+  public port, behind NAT or port forwarding, no longer gets 404. Named prefixes still
+  match the authority's host and port.
+
 ### Changed
 
 - Runtime dependencies move from 10.0.15 to 11.0.0: System.Threading.RateLimiting in
