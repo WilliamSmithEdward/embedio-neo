@@ -94,13 +94,14 @@ namespace EmbedIO.Net.Internal.Http3
             EmbedIOQuicTlsFactory tls,
             bool validateAddresses,
             TimeSpan? datagramMaximumAge
-        ) : this(
-            endpoint,
-            (tls ?? throw new ArgumentNullException(nameof(tls))).Create,
-            validateAddresses,
-            tls,
-            datagramMaximumAge
         )
+            : this(
+                endpoint,
+                (tls ?? throw new ArgumentNullException(nameof(tls))).Create,
+                validateAddresses,
+                tls,
+                datagramMaximumAge
+            )
         { }
 
         // With validateAddresses every new connection must first return a Retry's token.
