@@ -67,7 +67,6 @@ namespace EmbedIO.Quic
         internal static int ActiveRegions => Volatile.Read(ref _activeRegions);
 
         private bool _disposed;
-        private bool _started;
         private int _count;
         private int _readLevel;
         private QuicCipherSuite? _cipherSuite;
@@ -437,8 +436,6 @@ namespace EmbedIO.Quic
 
                 if (status is not (0 or 0x90312 or 0x90366)) throw Failure(80, "Unexpected TLS continuation status.");
 
-                _started = true;
-
                 if (status == 0 && !Established)
                 {
                     ConfirmProtocol();
@@ -459,13 +456,16 @@ namespace EmbedIO.Quic
             _pending
                 .AsSpan(0, _count)
                 .CopyTo(_incoming.Bytes);
-            using var inputs = new NativeBuffers(_started ? 4 : 6);
+            // Supply ALPN and QUIC transport parameters on every Initial-level
+            // ClientHello call (including a retry after HelloRetryRequest).
+            var initialFlight = _readLevel == 0;
+            using var inputs = new NativeBuffers(initialFlight ? 6 : 4);
             inputs.Set(0, 2, _incoming, _count);
             inputs.Empty(1);
             inputs.Empty(2);
             inputs.Set(3, 27, _flags);
 
-            if (!_started)
+            if (initialFlight)
             {
                 inputs.Set(4, 18, _alpn);
                 inputs.Set(5, 25, _parameters);
