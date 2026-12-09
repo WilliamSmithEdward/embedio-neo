@@ -13,24 +13,29 @@ namespace EmbedIO.Tests
     // port, while a named prefix keeps matching host and port exactly.
     public partial class Http3ListenerTest
     {
-        [TestCase(true, "200")]
-        [TestCase(false, "404")]
-        public async Task TranslatedAuthorityPortsMatchOnlyWildcardPrefixes(bool wildcard, string status)
+        [TestCase("*", false, "200")]
+        [TestCase("+", false, "200")]
+        [TestCase("*", true, "200")]
+        [TestCase("localhost", false, "404")]
+        [TestCase("localhost", true, "404")]
+        public async Task TranslatedAuthorityPortsMatchOnlyWildcardPrefixes(string host, bool defaultPort, string status)
         {
             if (!QuicConnection.IsSupported) { Assert.Ignore("QUIC unavailable."); return; }
 
-            await TranslatedAuthorityPort(wildcard, status);
+            await TranslatedAuthorityPort(host, defaultPort, status);
         }
 
         [SupportedOSPlatform("windows")]
         [SupportedOSPlatform("linux")]
         [SupportedOSPlatform("macos")]
-        private static async Task TranslatedAuthorityPort(bool wildcard, string status)
+        private static async Task TranslatedAuthorityPort(string host, bool defaultPort, string status)
         {
             using var certificate = Certificate();
             var uri = new Uri(Prefix());
-            var prefix = wildcard ? $"https://*:{uri.Port}/" : uri.ToString();
-            var translated = $"localhost:{(uri.Port == 65535 ? uri.Port - 1 : uri.Port + 1)}";
+            var prefix = $"https://{host}:{uri.Port}/";
+            var translated = defaultPort
+                ? "localhost"
+                : $"localhost:{(uri.Port == 65535 ? uri.Port - 1 : uri.Port + 1)}";
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             using var server = new WebServer(options => options
                     .WithUrlPrefix(prefix)

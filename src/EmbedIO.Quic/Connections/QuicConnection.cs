@@ -152,6 +152,7 @@ namespace EmbedIO.Quic
         internal long ReceivedBytes { get; private set; }
         internal long SentBytes { get; private set; }
         internal int RejectedPackets { get; private set; }
+        internal long ExpiredDatagrams { get; private set; }
 
         internal QuicConnection(
             ReadOnlySpan<byte> firstPacket,
@@ -780,13 +781,27 @@ namespace EmbedIO.Quic
             (defer ? _deferred : _pending).Enqueue(delivery);
         }
 
+        private bool ShouldDrop(Delivery delivery, bool checkDiscarded)
+        {
+            if (!delivery.Queued || delivery.Acknowledged || (checkDiscarded && _recovery.IsDiscarded(delivery.Level)))
+                return true;
+
+            if (delivery.Expires <= _now)
+            {
+                ExpiredDatagrams++;
+                return true;
+            }
+
+            return false;
+        }
+
         private void PromoteDeferred()
         {
             while (_deferred.Count != 0 && _pending.Count + _urgent.Count < MaximumReadyDeliveries)
             {
                 var delivery = _deferred.Dequeue();
 
-                if (!delivery.Queued || delivery.Acknowledged || _recovery.IsDiscarded(delivery.Level))
+                if (ShouldDrop(delivery, true))
                 {
                     delivery.Queued = false;
                     delivery.ProbePending = false;
@@ -821,7 +836,7 @@ namespace EmbedIO.Quic
             {
                 var next = queue.Peek();
 
-                if (!next.Queued || next.Acknowledged || next.Expires <= _now)
+                if (ShouldDrop(next, false))
                 {
                     queue.Dequeue();
                     visits--;
@@ -980,7 +995,7 @@ namespace EmbedIO.Quic
                 var delivery = queue.Peek();
                 var level = delivery.Level;
 
-                if (!delivery.Queued || delivery.Acknowledged || _recovery.IsDiscarded(level) || delivery.Expires <= _now)
+                if (ShouldDrop(delivery, true))
                 {
                     queue.Dequeue();
                     delivery.Queued = false;

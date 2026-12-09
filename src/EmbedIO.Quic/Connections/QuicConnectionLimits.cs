@@ -20,7 +20,9 @@ namespace EmbedIO.Quic
 
         internal void Validate()
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(DatagramMaximumAgeMilliseconds);
+            if (!double.IsFinite(DatagramMaximumAgeMilliseconds) || DatagramMaximumAgeMilliseconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(DatagramMaximumAgeMilliseconds));
+
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundBidirectionalStreams, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(InboundBidirectionalStreams, 1024);
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundUnidirectionalStreams, 1);

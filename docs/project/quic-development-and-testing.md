@@ -4952,33 +4952,40 @@ unreleased.
 - `QuicConnectionLimits.DatagramMaximumAgeMilliseconds`, zero by default, is passed from
   `WebTransportOptions.DatagramMaximumAge` through `Http3Listener`,
   `Http3ListenerBinding.Bind` and `EmbedIOQuicListenerBinding` to every connection of the
-  listener. `Validate` refuses a negative value; the public option takes more than zero
-  and at most one minute, or `null`.
+  listener. `Validate` refuses a negative or non-finite value; the public option and
+  `EmbedIOQuicListenerBinding` take more than zero and at most one minute, or `null`.
 - `QuicConnection.QueueApplicationFrame` queues the stream layer's 1-RTT frames. For an
   unreliable frame, which is a DATAGRAM frame, it sets `Delivery.Expires` to the current
   time plus the age when one is configured. Reliable frames never get an expiry.
-- `Drain` and `Join` drop a queued delivery whose expiry has passed, as they drop an
-  acknowledged one: it leaves the queue unsent and takes no part in a shared packet.
+- `Drain`, `Join` and `PromoteDeferred` drop a queued delivery whose expiry has passed
+  (`Expires <= _now`), as they drop an acknowledged one: it leaves the queue unsent,
+  takes no part in a shared packet, and increments `QuicConnection.ExpiredDatagrams`.
   A datagram already sent is not affected; DATAGRAM frames are never retransmitted.
 - The application queue, its 32-entry bound and the `QueueFull` result are unchanged.
   With the default, no delivery has an expiry and behavior is unchanged.
 
 ### Validation
 
-Completed, on Windows 11 with .NET SDK 11.0.100, `global.json` rolled forward locally
-because SDK 10.0.402 was not installed:
+Completed on Windows 11:
 
-- `DatagramExpiryTests` in `self-test`, six cases on an established connection with
-  shared packets: an expired datagram is dropped unsent; a datagram not yet expired, and
-  one without an expiry, are sent; an expired datagram is left out of a packet a reliable
-  frame leads; and the connection stamps the configured age on a datagram, never on a
-  reliable frame, and no expiry without an age. With the expiry check removed from
-  `Drain`, `datagram-expiry-expired-dropped` fails. The rest of `self-test` passes.
-- `WebTransportOptionsTest`: the default, the range, clearing and locking of the option.
-- The NUnit suite, 7,601 cases: 7,596 passed and 4 were skipped (no aioquic peer, Linux
-  only, outside Windows only, case-insensitive file system). One HTTP/1 compression
-  case, `Issue566_IdentityContentEncoding`, could not bind its TCP port
-  (`AddressAlreadyInUse`); its 24 cases passed when rerun alone.
+- Contributor baseline (.NET SDK 11.0.100, `global.json` rolled forward locally because
+  SDK 10.0.402 was not installed): initial 6 `DatagramExpiryTests` cases,
+  `WebTransportOptionsTest`, and the NUnit suite (7,601 cases: 7,596 passed, 4 skipped,
+  1 `Issue566_IdentityContentEncoding` `AddressAlreadyInUse` port clash that passed 24/24
+  on rerun).
+- Follow-up hardening (.NET SDK 10.0.402, Release with `RunAnalyzers=true`, 0 warnings):
+  - `DatagramExpiryTests` in `self-test`, 10 cases on an established connection with
+    shared packets: expired datagram dropped, exact-deadline (`Expires == _now`) dropped,
+    current datagram and unlimited datagram sent, expired datagram left out of a shared
+    packet, expired datagram dropped while blocked behind a full congestion window while a
+    fresh datagram is sent once the window reopens, expired deferred datagram dropped
+    during `PromoteDeferred`, `QuicConnectionLimits.Validate` rejecting negative/NaN/infinite
+    ages, and `QueueApplicationFrame` stamping the configured age only on datagrams. All
+    10,076 primitive assertions and `self-test` passed.
+  - `WebTransportOptionsTest` and `Http3ListenerTest.TranslatedAuthorityPortsMatchOnlyWildcardPrefixes`
+    (`*`, `+`, explicit translated port, omitted default port, and named-prefix 404): 25/25 passed.
+  - PrettyCSharp (`prettycsharp==1.1.12`) verified clean on all 11 changed C# files and
+    `scripts/test_source_quality.py` passed.
 
 An external measurement, not reproducible from this repository: a Chromium page and an
 EmbedIO-Neo 2.19.1 server on one Windows host, every packet through a relay with 25 ms
@@ -4991,8 +4998,8 @@ small number of runs.
 
 - `run-quic-development.py`, the native Schannel and OpenSSL fuzzing, and the quic-go and
   aioquic peers were not run for this change.
-- The Python source-quality gates and PrettyCSharp were not run locally.
-- Linux and macOS were not tested; the change has no platform-specific code.
+- Full cross-platform CI (Linux, macOS, Windows 2025, `check_source_quality.py`, Security,
+  and Malware scan) has not yet been run on the pull request.
 - The expiry does not shorten a datagram's wait for the congestion window itself. Whether
   a datagram may be sent beyond the window, which RFC 9221 section 5.4 rules out, is a
   separate question.

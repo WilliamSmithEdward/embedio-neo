@@ -121,6 +121,10 @@ namespace EmbedIO.Net.Internal.Http3
         {
             ArgumentNullException.ThrowIfNull(endpoint);
             ArgumentNullException.ThrowIfNull(createTls);
+
+            if (datagramMaximumAge is { } age && (age <= TimeSpan.Zero || age > TimeSpan.FromMinutes(1)))
+                throw new ArgumentOutOfRangeException(nameof(datagramMaximumAge));
+
             _tls = tls;
             _datagramMaximumAgeMilliseconds = datagramMaximumAge?.TotalMilliseconds ?? 0;
             _socket = new Socket(endpoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
