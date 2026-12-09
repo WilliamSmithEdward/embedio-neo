@@ -37,10 +37,7 @@
                 var datagram = Datagram(now + 10);
                 connection.QueueRepeat(datagram, false);
                 connection.Tick(now + 20);
-                Check(
-                    datagram.Transmissions == 0 && !datagram.Queued && connection.ExpiredDatagrams == 1,
-                    "expired-dropped"
-                );
+                Check(datagram.Transmissions == 0 && !datagram.Queued && connection.ExpiredDatagrams == 1, "expired-dropped");
             }
         }
 
@@ -53,10 +50,7 @@
                 var datagram = Datagram(now + 10);
                 connection.QueueRepeat(datagram, false);
                 connection.Tick(now + 10);
-                Check(
-                    datagram.Transmissions == 0 && !datagram.Queued && connection.ExpiredDatagrams == 1,
-                    "exact-deadline-dropped"
-                );
+                Check(datagram.Transmissions == 0 && !datagram.Queued && connection.ExpiredDatagrams == 1, "exact-deadline-dropped");
             }
         }
 
@@ -69,9 +63,7 @@
                 var datagram = Datagram(now + 50);
                 connection.QueueRepeat(datagram, false);
                 Check(
-                    connection.Tick(now + 20).Count != 0
-                        && datagram.Transmissions == 1
-                        && connection.ExpiredDatagrams == 0,
+                    connection.Tick(now + 20).Count != 0 && datagram.Transmissions == 1 && connection.ExpiredDatagrams == 0,
                     "current-sent"
                 );
             }
@@ -86,9 +78,7 @@
                 var datagram = Datagram(null);
                 connection.QueueRepeat(datagram, false);
                 Check(
-                    connection.Tick(now + 5000).Count != 0
-                        && datagram.Transmissions == 1
-                        && connection.ExpiredDatagrams == 0,
+                    connection.Tick(now + 5000).Count != 0 && datagram.Transmissions == 1 && connection.ExpiredDatagrams == 0,
                     "unlimited-sent"
                 );
             }
@@ -123,16 +113,9 @@
                 byte[] padding = new byte[1100];
 
                 for (var index = 0; index < 8; index++)
-                    connection.Receive(
-                        ConnectionCoreTests.ApplicationPacket(connection.ServerId, padding, nextPacket++),
-                        now
-                    );
+                    connection.Receive(ConnectionCoreTests.ApplicationPacket(connection.ServerId, padding, nextPacket++), now);
 
-                byte[] filler =
-                [
-                    1,
-                    .. new byte[1000]
-                ];
+                byte[] filler = [1, .. new byte[1000]];
 
                 for (var index = 0; index < 12; index++) connection.QueueRepeat(new Delivery(2, filler), false);
 
@@ -199,14 +182,7 @@
 
         private static void LimitsRejectInvalidDatagramMaximumAge()
         {
-            foreach (var value in new[]
-            {
-                -1d,
-                -0.001,
-                double.NaN,
-                double.PositiveInfinity,
-                double.NegativeInfinity
-            })
+            foreach (var value in new[] { -1d, -0.001, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
             {
                 var rejected = false;
 
@@ -249,29 +225,15 @@
 
             using (connection)
             {
-                var datagram = connection.QueueApplicationFrame(
-                    [
-                        .. Wire.Frame(0x31, 1),
-                        7
-                    ],
-                    false
-                );
+                var datagram = connection.QueueApplicationFrame([.. Wire.Frame(0x31, 1), 7], false);
                 var stream = connection.QueueApplicationFrame(Wire.Frame(1), true);
                 Check(datagram.Expires == (age == 0 ? null : now + age), "stamp-datagram-" + age);
                 Check(stream.Expires == null, "stamp-reliable-" + age);
             }
         }
 
-        private static Delivery Datagram(double? expires) => new(
-            2,
-            [
-                .. Wire.Frame(0x31, 3),
-                1,
-                2,
-                3
-            ],
-            false
-        ) { Expires = expires };
+        private static Delivery Datagram(double? expires) =>
+            new(2, [.. Wire.Frame(0x31, 3), 1, 2, 3], false) { Expires = expires };
 
         private static (QuicConnection Connection, double Now) Create(double age)
         {
@@ -281,11 +243,7 @@
                 initial,
                 static _ => new ConnectionCoreTests.ModelTls(true),
                 static (port, _) => new StreamEchoApplication(port),
-                limits: new QuicConnectionLimits
-                {
-                    SharePackets = true,
-                    DatagramMaximumAgeMilliseconds = age
-                }
+                limits: new QuicConnectionLimits { SharePackets = true, DatagramMaximumAgeMilliseconds = age }
             );
             var warm = connection.Receive(initial, 0);
             warm.AddRange(connection.Tick(100));
