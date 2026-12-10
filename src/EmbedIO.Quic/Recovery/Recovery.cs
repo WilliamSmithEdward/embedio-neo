@@ -23,6 +23,7 @@ namespace EmbedIO.Quic
         internal bool PadToMinimum { get; init; }
         internal QuicPathRoute? Path { get; init; }
         internal bool PreferValidatedPath { get; init; }
+        internal double? Expires { get; init; }
         internal bool Acknowledged { get; set; }
         internal bool Queued { get; set; }
         internal bool ProbePending { get; set; }

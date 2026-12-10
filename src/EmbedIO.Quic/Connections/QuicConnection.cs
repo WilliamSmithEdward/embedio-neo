@@ -41,6 +41,7 @@ namespace EmbedIO.Quic
         internal int RetainedOutgoing => _streams?.OutgoingCount ?? 0;
         internal int OutboundResets => _streams?.OutboundResets ?? 0;
         internal int DeferredDeliveries => _deferred.Count;
+        internal int ExpiredDatagrams { get; private set; }
         internal int ReceiveCreditUpdates => _streams?.ReceiveCreditUpdates ?? 0;
         internal ulong StreamBytesReceived => _streams?.ReceivedData ?? 0;
         internal StreamApplication? Application => _streams?.Protocol;
@@ -483,12 +484,7 @@ namespace EmbedIO.Quic
                         _localIds.Activate();
 
                         _streams = new ConnectionStreams(
-                            (bytes, reliable) =>
-                            {
-                                var delivery = new Delivery(2, bytes, reliable);
-                                QueueRepeat(delivery, false);
-                                return delivery;
-                            },
+                            QueueApplicationFrame,
                             _peerMaxData,
                             _peerStreamData,
                             _peerRemoteStreamData,
@@ -771,6 +767,52 @@ namespace EmbedIO.Quic
             (defer ? _deferred : _pending).Enqueue(delivery);
         }
 
+        internal Delivery QueueApplicationFrame(byte[] bytes, bool reliable)
+        {
+            var delivery = new Delivery(2, bytes, reliable)
+            {
+                Expires = !reliable && _limits.DatagramMaximumAgeMilliseconds > 0
+                    ? _now + _limits.DatagramMaximumAgeMilliseconds
+                    : null
+            };
+            QueueRepeat(delivery, false);
+            return delivery;
+        }
+
+        private bool TryDropExpired(Delivery delivery)
+        {
+            if (delivery.Expires is not { } expires || expires > _now) return false;
+
+            delivery.Queued = false;
+            delivery.ProbePending = false;
+            ExpiredDatagrams++;
+            return true;
+        }
+
+        private void DiscardStaleFront(Queue<Delivery> queue)
+        {
+            while (queue.Count != 0)
+            {
+                var next = queue.Peek();
+
+                if (!next.Queued || next.Acknowledged || _recovery.IsDiscarded(next.Level))
+                {
+                    queue.Dequeue();
+                    next.Queued = false;
+                    next.ProbePending = false;
+                    continue;
+                }
+
+                if (TryDropExpired(next))
+                {
+                    queue.Dequeue();
+                    continue;
+                }
+
+                break;
+            }
+        }
+
         private void PromoteDeferred()
         {
             while (_deferred.Count != 0 && _pending.Count + _urgent.Count < MaximumReadyDeliveries)
@@ -783,6 +825,8 @@ namespace EmbedIO.Quic
                     delivery.ProbePending = false;
                     continue;
                 }
+
+                if (TryDropExpired(delivery)) continue;
 
                 var urgent = (delivery.ProbePending || !delivery.Eliciting) && _urgent.Count < 128;
                 (urgent ? _urgent : _pending).Enqueue(delivery);
@@ -812,12 +856,19 @@ namespace EmbedIO.Quic
             {
                 var next = queue.Peek();
 
-                if (!next.Queued || next.Acknowledged)
+                if (!next.Queued || next.Acknowledged || _recovery.IsDiscarded(next.Level))
                 {
                     queue.Dequeue();
                     visits--;
                     next.Queued = false;
                     next.ProbePending = false;
+                    continue;
+                }
+
+                if (TryDropExpired(next))
+                {
+                    queue.Dequeue();
+                    visits--;
                     continue;
                 }
 
@@ -940,6 +991,8 @@ namespace EmbedIO.Quic
                 return output;
             }
 
+            DiscardStaleFront(_urgent);
+            DiscardStaleFront(_pending);
             PromoteDeferred();
             _streams?.Prune();
 
@@ -976,6 +1029,12 @@ namespace EmbedIO.Quic
                     queue.Dequeue();
                     delivery.Queued = false;
                     delivery.ProbePending = false;
+                    continue;
+                }
+
+                if (TryDropExpired(delivery))
+                {
+                    queue.Dequeue();
                     continue;
                 }
 

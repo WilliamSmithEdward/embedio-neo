@@ -41,7 +41,8 @@ namespace EmbedIO.Net.Internal.Http3
                 endpoint,
                 source,
                 policy,
-                ValidateAddresses
+                ValidateAddresses,
+                WebTransport?.DatagramMaximumAge
             );
             _certificates = certificates ?? throw new ArgumentNullException(nameof(certificates));
             _bodyPolicy = bodyPolicy;
@@ -628,10 +629,10 @@ namespace EmbedIO.Net.Internal.Http3
                 var slash = path.EndsWith('/') ? path : path + "/";
                 return prefixes.Any(
                     prefix => prefix.Port == local.Port
-                        && prefix.Port == uri.Port
                         && (prefix.Host is "*"
                             or "+"
-                            || string.Equals(prefix.Host, uri.Host, StringComparison.OrdinalIgnoreCase))
+                            || (prefix.Port == uri.Port
+                                && string.Equals(prefix.Host, uri.Host, StringComparison.OrdinalIgnoreCase)))
                         && (path.StartsWith(prefix.Path, StringComparison.Ordinal)
                             || slash.StartsWith(prefix.Path, StringComparison.Ordinal))
                 );

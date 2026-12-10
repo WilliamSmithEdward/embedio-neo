@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Quic;
 using System.Net.Security;
+using System.Reflection;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -325,6 +326,56 @@ namespace EmbedIO.Tests
                         () =>
                             (settings ?? throw new AssertionException("Missing settings.")).AcceptBrowserDraft02 = false
                     );
+                }
+            }
+
+            finally
+            {
+                stop.Cancel();
+                await running.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        [Test]
+        public async Task WebTransportServerPassesDatagramMaximumAgeToItsBinding()
+        {
+            using var certificate = Certificate();
+            var prefix = Prefix();
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var server = WebTransportServer(
+                prefix,
+                certificate,
+                webTransport => webTransport.DatagramMaximumAge = TimeSpan.FromMilliseconds(60),
+                _ => Task.CompletedTask
+            );
+            var running = server.RunAsync(stop.Token);
+
+            try
+            {
+                using var client = Client(certificate);
+                Assert.That(await client.GetStringAsync(prefix + "healthy", stop.Token), Is.EqualTo("healthy"));
+
+                var sessionField = server.Listener
+                    .GetType()
+                    .GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? throw new AssertionException("Missing _session field on Http3Listener.");
+                var session = sessionField.GetValue(server.Listener)
+                    ?? throw new AssertionException("Missing active Http3Listener session.");
+                var listenersField = session
+                    .GetType()
+                    .GetField("_listeners", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? throw new AssertionException("Missing _listeners field on Http3Listener session.");
+                var listeners = listenersField.GetValue(session) as System.Collections.IDictionary
+                    ?? throw new AssertionException("Missing _listeners dictionary.");
+                Assert.That(listeners.Count, Is.GreaterThan(0));
+
+                foreach (var binding in listeners.Keys)
+                {
+                    var ageField = binding
+                        .GetType()
+                        .GetField("_datagramMaximumAgeMilliseconds", BindingFlags.Instance | BindingFlags.NonPublic)
+                        ?? throw new AssertionException("Missing _datagramMaximumAgeMilliseconds field on binding.");
+                    Assert.That(ageField.GetValue(binding), Is.EqualTo(60.0));
                 }
             }
 

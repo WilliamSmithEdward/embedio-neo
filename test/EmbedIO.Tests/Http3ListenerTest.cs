@@ -407,5 +407,132 @@ namespace EmbedIO.Tests
             Assert.That(healthy.Listener.IsListening, Is.True);
             healthy.Listener.Stop();
         }
+
+        [TestCase("*", true, HttpStatusCode.OK)]
+        [TestCase("*", false, HttpStatusCode.OK)]
+        [TestCase("+", true, HttpStatusCode.OK)]
+        [TestCase("+", false, HttpStatusCode.OK)]
+        [TestCase("localhost", true, HttpStatusCode.NotFound)]
+        [TestCase("localhost", false, HttpStatusCode.NotFound)]
+        public async Task WildcardHttp3PrefixesAcceptTranslatedAuthorityPortsWhileNamedPrefixesRejectThem(
+            string prefixHost,
+            bool explicitTranslatedPort,
+            HttpStatusCode expectedStatus
+        )
+        {
+            using var certificate = Certificate();
+            var port = AllocateUdpPort(dualStack: prefixHost is "*" or "+");
+            var translatedPort = port == 4433 ? 4434 : 4433;
+            var authorityHost = prefixHost is "*" or "+" ? "public.example" : "localhost";
+            var authority = explicitTranslatedPort ? $"{authorityHost}:{translatedPort}" : authorityHost;
+            var expectedAuthorityPort = explicitTranslatedPort ? translatedPort : 443;
+            var calls = 0;
+
+            using var server = new WebServer(o => o
+                .WithUrlPrefix($"https://{prefixHost}:{port}/api/")
+                .WithMode(HttpListenerMode.EmbedIOHttp3)
+                .WithCertificate(certificate))
+                .WithModule(new ActionModule("/api", HttpVerbs.Get, context =>
+                {
+                    Interlocked.Increment(ref calls);
+                    return context.SendStringAsync(
+                        $"{context.Request.Url.Host}:{context.Request.Url.Port}:{context.Request.Url.AbsolutePath}",
+                        "text/plain",
+                        WebServer.Utf8NoBomEncoding
+                    );
+                }));
+
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var running = server.RunAsync(stop.Token);
+            using var client = Client(certificate);
+
+            try
+            {
+                using var request = Request(HttpMethod.Get, $"https://localhost:{port}/api/ping");
+                request.Headers.Host = authority;
+                using var response = await client.SendAsync(request, stop.Token);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(response.Version, Is.EqualTo(HttpVersion.Version30));
+                    Assert.That(response.StatusCode, Is.EqualTo(expectedStatus));
+                }
+
+                if (expectedStatus == HttpStatusCode.OK)
+                {
+                    Assert.That(
+                        await response.Content.ReadAsStringAsync(stop.Token),
+                        Is.EqualTo($"{authorityHost}:{expectedAuthorityPort}:/api/ping")
+                    );
+                    Assert.That(calls, Is.EqualTo(1));
+
+                    using var outside = Request(HttpMethod.Get, $"https://localhost:{port}/outside");
+                    outside.Headers.Host = authority;
+                    using var outsideResponse = await client.SendAsync(outside, stop.Token);
+                    Assert.That(outsideResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+                    Assert.That(calls, Is.EqualTo(1));
+                }
+
+                else
+                {
+                    Assert.That(calls, Is.Zero, "A named prefix must reject a mismatched authority port before any handler runs.");
+                }
+            }
+
+            finally
+            {
+                stop.Cancel();
+                await running.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        private static int AllocateUdpPort(bool dualStack)
+        {
+            const int rangeFirst = 21000;
+            const int rangeSize = 8000;
+            var start = Random.Shared.Next(rangeSize);
+
+            for (var offset = 0; offset < 256; offset++)
+            {
+                var port = rangeFirst + ((start + offset) % rangeSize);
+
+                if (TryProbeUdpPort(port, dualStack)) return port;
+            }
+
+            throw new AssertionException("No free non-ephemeral UDP port found.");
+        }
+
+        private static bool TryProbeUdpPort(int port, bool dualStack)
+        {
+            if (dualStack && Socket.OSSupportsIPv6)
+            {
+                return TryBindUdp(IPAddress.Any, port, dualMode: false)
+                    && TryBindUdp(IPAddress.IPv6Any, port, dualMode: true);
+            }
+
+            return TryBindUdp(IPAddress.Loopback, port, dualMode: false)
+                && (!Socket.OSSupportsIPv6 || TryBindUdp(IPAddress.IPv6Loopback, port, dualMode: false));
+        }
+
+        private static bool TryBindUdp(IPAddress address, int port, bool dualMode)
+        {
+            try
+            {
+                using var socket = new Socket(address.AddressFamily, SocketType.Dgram, ProtocolType.Udp)
+                {
+                    ExclusiveAddressUse = true
+                };
+
+                if (dualMode && address.AddressFamily == AddressFamily.InterNetworkV6) socket.DualMode = true;
+
+                socket.Bind(new IPEndPoint(address, port));
+                return true;
+            }
+
+            catch (SocketException)
+            {
+                return false;
+            }
+        }
     }
 }

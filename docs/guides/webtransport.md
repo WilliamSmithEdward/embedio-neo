@@ -50,6 +50,8 @@ var server = new WebServer(options => options
 | `MaximumSessionsPerConnection` | 1 | Sessions one connection holds at once, 1 to 64. A session request beyond it gets 429 before any handler runs. |
 | `MaximumIncomingStreamsPerSession` | 100 | Streams the peer may open in one session in each direction before earlier ones finish, 1 to 1024. |
 | `AcceptBrowserDraft02` | `true` | Also accept the draft-02 handshake browsers use. Set `false` to accept draft-16 only. |
+| `AcceptBrowserDraft14` | `true` | Also accept the draft-14 handshake Safari uses. Set `false` to refuse draft-14. |
+| `DatagramMaximumAge` | `null` | Optional maximum time an outbound datagram may wait in the QUIC connection's send queue before it is dropped unsent (`> TimeSpan.Zero` and `<= 1 minute`, or `null` for unlimited queueing). Unreleased on `main`; not in published 2.19.1. |
 
 The settings are locked when the server is created. A server without
 `WithWebTransport` advertises nothing and serves the same requests as before.
@@ -241,6 +243,18 @@ session has ended. `TrySend` submits a payload without waiting and reports the
 outcome: `Queued`, `Unavailable`, `TooLarge`, `QueueFull` or `Closed`.
 `MaximumPayloadLength` is the current limit after the session identifier. Delivery
 is neither reliable nor ordered.
+
+For latency-sensitive streams such as real-time audio or video frames, set
+`WebTransportOptions.DatagramMaximumAge` (unreleased on `main`; unavailable in
+published 2.19.1) to a positive duration up to one minute. When set, each outbound
+QUIC `DATAGRAM` frame receives an expiry deadline when it enters the connection's
+send queue; if packet loss or congestion delays transmission until that deadline
+is reached or passed, the queued datagram is dropped unsent rather than adding
+standing-queue latency. Already-transmitted datagrams are unaffected (QUIC
+datagrams are never retransmitted), reliable stream and control frames never
+expire, and the 32-entry application datagram queue and its `QueueFull` behavior
+remain unchanged. Leaving `DatagramMaximumAge` as `null` preserves unlimited
+queueing until the congestion window opens.
 
 In the browser, Safari 27 exposes only the newer `datagrams.createWritable()`, and
 Chromium only `datagrams.writable`, so a page that sends datagrams should use
