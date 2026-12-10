@@ -4,10 +4,13 @@
 
 ### Changed
 
-- Runtime dependencies move from 10.0.15 to 11.0.0: System.Threading.RateLimiting in
+- Runtime dependencies move from 10.0.15 to 11.0.1 (remediating
+  GHSA-jhxf-6qff-p2jg / CVE-2026-128145): System.Threading.RateLimiting in
   the core, System.Text.Json in the core's .NET Standard asset, and Microsoft DI and
   Hosting.Abstractions in the dependency-injection adapter. Applications that pin an
-  older version of these packages must allow 11.0.0. Public APIs, defaults and
+  older version of these packages must allow 11.0.1. `EmbedIO-Neo.Jwt` also pins
+  Microsoft.Bcl.Cryptography 10.0.16 to lift Microsoft.IdentityModel.Tokens'
+  transitive dependency above GHSA-jhxf-6qff-p2jg. Public APIs, defaults and
   targets are unchanged.
 
 ## [2.19.1] - 2026-10-31

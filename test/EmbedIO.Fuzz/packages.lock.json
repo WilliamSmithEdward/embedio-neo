@@ -16,11 +16,6 @@
         "resolved": "5.0.2",
         "contentHash": "DpcajqENgb3VXaHw1FKfVS+TWwEzck1PCajqLwBAVrtd1lfxd7T8JISVZBdV1mX9+2g48+tIgpNaVJWObdMrBw=="
       },
-      "Microsoft.Bcl.Cryptography": {
-        "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
-      },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "Transitive",
         "resolved": "8.0.0",
@@ -61,13 +56,14 @@
         "type": "Project",
         "dependencies": {
           "EmbedIO-Neo.Quic.Native": "[2.19.1, )",
-          "System.Threading.RateLimiting": "[11.0.0, )"
+          "System.Threading.RateLimiting": "[11.0.1, )"
         }
       },
       "EmbedIO-Neo.Jwt": {
         "type": "Project",
         "dependencies": {
           "EmbedIO-Neo": "[2.19.1, )",
+          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )"
         }
       },
@@ -86,6 +82,12 @@
           "EmbedIO-Neo": "[2.19.1, )"
         }
       },
+      "Microsoft.Bcl.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
+      },
       "Microsoft.IdentityModel.JsonWebTokens": {
         "type": "CentralTransitive",
         "requested": "[8.23.0, )",
@@ -97,9 +99,9 @@
       },
       "System.Threading.RateLimiting": {
         "type": "CentralTransitive",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "/XV8cRRUkl+uyvVdPBCo+p/QUSMFI7JdPHgpeWvnVmh/Ao/TRn7gSjo1XS0qJGGhd7Pkjn/9ePSNXtKQN0kutA=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "LXEmKYNAGNlkkkqNgsJlEJ9L/oWkRk9eV8vGE+8qXjeM9cQWxqXPchIz1ArPDX/ajskYFOuUhsQy32HIDMAOHQ=="
       }
     }
   }

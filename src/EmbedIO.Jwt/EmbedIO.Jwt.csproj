@@ -15,6 +15,9 @@
   <ItemGroup>
     <ProjectReference Include="../EmbedIO/EmbedIO.csproj" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <!-- Lifts Microsoft.IdentityModel.Tokens' transitive Microsoft.Bcl.Cryptography
+         dependency above GHSA-jhxf-6qff-p2jg (CVE-2026-128145) on the 10.x track. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <None Include="../../LICENSE" Link="LICENSE" Pack="true" PackagePath="" />
   </ItemGroup>
 </Project>
