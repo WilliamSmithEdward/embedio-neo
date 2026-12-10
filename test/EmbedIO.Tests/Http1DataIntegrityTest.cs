@@ -206,18 +206,33 @@ namespace EmbedIO.Tests
         {
             var chunk = Encoding.ASCII.GetBytes("blob-prefix-0123456789-abcdef");
             var sourceDisposals = 0;
+            using var requestCompleted = new SemaphoreSlim(0);
 
-            await using var host = await WireHost.StartAsync(context =>
+            await using var host = await WireHost.StartAsync(async context =>
             {
                 var source = new FaultingNonSeekableStream(
                     chunk,
                     failOnDispose,
                     () => Interlocked.Increment(ref sourceDisposals)
                 );
-                return HttpResults.Stream(source, "application/octet-stream").ExecuteAsync(context);
+
+                try
+                {
+                    await HttpResults.Stream(source, "application/octet-stream").ExecuteAsync(context);
+                }
+
+                finally
+                {
+                    requestCompleted.Release();
+                }
             });
 
             var wire = await host.ReadRawAsync("GET / HTTP/1.1");
+            Assert.That(
+                await requestCompleted.WaitAsync(Deadline),
+                Is.True,
+                "Timed out waiting for server-side stream result cleanup."
+            );
 
             using (Assert.EnterMultipleScope())
             {
@@ -238,6 +253,11 @@ namespace EmbedIO.Tests
                 Throws.InstanceOf<HttpRequestException>().Or.InstanceOf<IOException>()
             );
 
+            Assert.That(
+                await requestCompleted.WaitAsync(Deadline),
+                Is.True,
+                "Timed out waiting for server-side stream result cleanup."
+            );
             Assert.That(Volatile.Read(ref sourceDisposals), Is.EqualTo(2));
             Assert.That(await host.ProbeAsync(), Is.EqualTo("healthy"));
         }
@@ -248,23 +268,38 @@ namespace EmbedIO.Tests
         public async Task SendRepresentationTruncatedSourceClosesShortOfDeclaredLengthOnWire(string? rangeHeader)
         {
             var sourceDisposals = 0;
+            using var requestCompleted = new SemaphoreSlim(0);
             var backing = new byte[80];
             for (var i = 0; i < backing.Length; i++) backing[i] = (byte)('A' + (i % 26));
 
-            await using var host = await WireHost.StartAsync(context =>
+            await using var host = await WireHost.StartAsync(async context =>
             {
                 var source = new TruncatedSeekableStream(
                     backing,
                     declaredLength: 256,
                     () => Interlocked.Increment(ref sourceDisposals)
                 );
-                return context.SendRepresentationAsync(source, "application/octet-stream", "\"v1\"");
+
+                try
+                {
+                    await context.SendRepresentationAsync(source, "application/octet-stream", "\"v1\"");
+                }
+
+                finally
+                {
+                    requestCompleted.Release();
+                }
             });
 
             var wire = rangeHeader == null
                 ? await host.ReadRawAsync("GET / HTTP/1.1")
                 : await host.ReadRawAsync("GET / HTTP/1.1", "Range: " + rangeHeader);
             var declaredLength = ParseContentLength(wire.Headers);
+            Assert.That(
+                await requestCompleted.WaitAsync(Deadline),
+                Is.True,
+                "Timed out waiting for server-side representation cleanup."
+            );
 
             using (Assert.EnterMultipleScope())
             {
@@ -285,6 +320,11 @@ namespace EmbedIO.Tests
                 Throws.InstanceOf<HttpRequestException>().Or.InstanceOf<IOException>()
             );
 
+            Assert.That(
+                await requestCompleted.WaitAsync(Deadline),
+                Is.True,
+                "Timed out waiting for server-side representation cleanup."
+            );
             Assert.That(Volatile.Read(ref sourceDisposals), Is.EqualTo(2));
             Assert.That(await host.ProbeAsync(), Is.EqualTo("healthy"));
         }
