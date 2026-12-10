@@ -64,6 +64,10 @@ so OpenAPI can describe its framing. `ValueTask` results retain existing
 controller semantics and are not introduced by this feature. In an action or
 custom module, call `await result.WriteAsync(context, cancellationToken)`.
 Use generated bindings and generated item metadata for trimming/Native AOT.
+When record models include nullable `byte[]?` BLOB properties, annotate the
+`JsonSerializerContext` with
+`[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]`
+so `null` serializes as JSON `null` rather than an empty base64 string (`""`).
 
 ## What the client receives
 
@@ -149,7 +153,10 @@ its byte budget is an application/output error, not a request-body 413.
 Once headers/body are committed, status and response format cannot be replaced.
 The managed HTTP/1 connection is aborted without a complete body terminator;
 HTTP/2 and HTTP/3 reset the affected stream. No error JSON or success terminator
-is appended to the partial stream. Cleanup errors retain the primary error
+is appended to the partial stream. When `preferCompression: true` is active, the
+compressor wrapper is abandoned before disposal so its final block and terminator
+are suppressed and the primary failure propagates without an output-disposal
+`AggregateException`. Cleanup errors from the producer retain the primary error
 when both fail.
 
 Clients must handle transport/read failures. A partial JSON array is invalid.
@@ -169,8 +176,12 @@ the handler. Reflection registrations retain the existing OpenAPI limitations.
 
 Regression tests exercise generated/reflection results, progressive reads,
 record budgets, cancellation, HEAD, compression and post-commit failures across
-HTTP/1, HTTP/2 and HTTP/3. The `json-streaming` state-machine campaign uses three
+HTTP/1, HTTP/2 and HTTP/3 (including compressed mid-stream aborts, database row
+types and ADO.NET cursor relay tests in `Http1DataIntegrityTest` and
+`Http1DatabaseRelayTest`). The `json-streaming` state-machine campaign uses three
 concurrent actors, independent record/count oracles and enumerator lifetime
-ledgers, with a checked-in replay. Native AOT smoke exercises generated array
-and NDJSON controllers and their schemas. These checks do not establish an
-endpoint latency percentile or a measured performance improvement.
+ledgers, with a checked-in replay, and `json-streaming-http1` adds real HTTP/1.1
+wire fuzzing across `identity`, `gzip`, `br` and `deflate` with mid-stream aborts.
+Native AOT smoke exercises generated array and NDJSON controllers and their
+schemas. These checks do not establish an endpoint latency percentile or a
+measured performance improvement.

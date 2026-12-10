@@ -61,6 +61,7 @@ var stateMachines = new Dictionary<string, Func<StateMachineTrace, CancellationT
     ["server-lifecycle"] = LifecycleFuzz.RunAsync,
     ["file-mutation"] = FileMutationFuzz.RunAsync,
     ["json-streaming"] = JsonStreamingFuzz.RunAsync,
+    ["json-streaming-http1"] = JsonStreamingFuzz.Http1Async,
     ["event-hub"] = EventHubFuzz.RunAsync,
     ["health-readiness"] = HealthReadinessFuzz.RunAsync,
     ["request-abort"] = RequestAbortFuzz.RunAsync,

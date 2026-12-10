@@ -174,6 +174,57 @@ namespace EmbedIO.Tests
             }, protocol);
         }
 
+        [TestCase(false, false, 1)]
+        [TestCase(true, false, 1)]
+        [TestCase(false, true, 1)]
+        [TestCase(true, true, 1)]
+        [TestCase(false, false, 2)]
+        [TestCase(true, false, 2)]
+        [TestCase(false, true, 2)]
+        [TestCase(true, true, 2)]
+        [TestCase(false, false, 3)]
+        [TestCase(true, false, 3)]
+        [TestCase(false, true, 3)]
+        [TestCase(true, true, 3)]
+        public async Task CompressedProducerOrCleanupFailureAbortsCommittedResponsesWithoutCleanupException(
+            bool ndjson,
+            bool cleanupFailure,
+            int protocol
+        )
+        {
+            var disposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var observedError = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var expected = new InvalidOperationException(cleanupFailure ? "cleanup failed" : "producer failed");
+            async IAsyncEnumerable<int> Produce()
+            {
+                try { yield return 1; await Task.Yield(); if (!cleanupFailure) throw expected; }
+                finally { disposed.TrySetResult(); if (cleanupFailure) throw expected; }
+            }
+            await Wire(async context =>
+            {
+                var options = new JsonStreamOptions(flushEvery: 1, preferCompression: true);
+                JsonStreamResult result = ndjson ? JsonStream.Ndjson(Produce(), JsonStreamingContext.Default.Int32, options)
+                    : JsonStream.Array(Produce(), JsonStreamingContext.Default.Int32, options);
+                try { await result.WriteAsync(context); }
+                catch (Exception error) { observedError.TrySetResult(error); throw; }
+            }, async client =>
+            {
+                Assert.That(
+                    async () =>
+                    {
+                        using var request = new HttpRequestMessage(HttpMethod.Get, "/")
+                        { Version = client.DefaultRequestVersion, VersionPolicy = HttpVersionPolicy.RequestVersionExact };
+                        request.Headers.AcceptEncoding.ParseAdd("gzip");
+                        using var response = await client.SendAsync(request);
+                        _ = await response.Content.ReadAsByteArrayAsync();
+                    },
+                    Throws.InstanceOf<HttpRequestException>().Or.InstanceOf<IOException>()
+                );
+                await disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.That(await observedError.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.SameAs(expected));
+            }, protocol);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task HeadDoesNotEnumerateTheProducer(bool ndjson)

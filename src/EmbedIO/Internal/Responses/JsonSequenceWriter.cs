@@ -149,6 +149,8 @@ namespace EmbedIO.Internal
             {
                 failure = error;
 
+                if (output != null) CompressedResponseStream.Abandon(output);
+
                 if (output != null || ResponseCommitment.IsCommitted(context))
                     await ResponseCommitment
                         .AbortAsync(context, error)

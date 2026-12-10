@@ -107,6 +107,15 @@ response is committed and a failure ends it visibly instead of producing an
 error page. Server cancellation after commitment behaves the same way: the body
 is not terminated, so the client sees an incomplete response.
 
+The same unwinding pitfall applies to unbuffered wrappers: wrapping
+`OpenResponseStream(buffered: false)` or `OpenResponseText(buffered: false)` in
+`using` or `await using` disposes the wrapper during exception unwinding before
+`ExceptionHandler` runs, flushing any compressor final block and emitting the
+HTTP/1.1 chunk terminator so the client receives a complete-looking truncated
+`200 OK` body. Dispose the wrapper only on the success path, or prefer
+`JsonStream` / `HttpResults.Stream`, which abandon and abort committed output
+automatically on failure.
+
 ## Measured scenarios
 
 `test/EmbedIO.Tests/Issues/Issue42_DeferredResponses.cs` covers the acceptance
@@ -123,7 +132,8 @@ HTTP/2 client:
 | Exception or `HttpException` after a chunked write | no final chunk, server healthy | stream reset, connection healthy |
 | Module-level handler after commitment | handler not invoked, body not terminated | n/a |
 | Exception after a declared-length write | connection closes short of the declared length | n/a |
-| Exception after a compressed, flushed write | gzip chunked body left unterminated | n/a |
+| Exception after a compressed, flushed write | gzip, br, deflate chunked bodies left unterminated | n/a |
+| Unbuffered stream/writer disposed while unwinding | partial body terminated as complete `200 OK` | n/a |
 | Server cancellation after a flushed write | body left unterminated | n/a |
 | Client disconnect during streaming writes | handler observes the I/O failure, server healthy | n/a |
 | Completed helper response followed by a failure | body delivered intact | n/a |
