@@ -67,6 +67,16 @@ namespace EmbedIO.Internal
             }
         }
 
+        // Drops buffered compressor output and stops later writes from reaching the response
+        // stream when an enclosing streaming writer aborts after commitment. Disposal still
+        // releases the compressor's own resources without writing a final block or terminator.
+        internal static void Abandon(Stream stream)
+        {
+            if (stream is CompressedResponseStream compressed) compressed.Abandon();
+        }
+
+        internal void Abandon() => _sink.Abandon();
+
         public override bool CanRead => false;
         public override bool CanSeek => false;
         public override bool CanWrite => !_disposed && _compressor.CanWrite;
@@ -111,19 +121,23 @@ namespace EmbedIO.Internal
 
             try
             {
-                _sink.BeginEnding();
+                if (!_sink.IsAbandoned) _sink.BeginEnding();
+
                 await _compressor
                     .DisposeAsync()
                     .ConfigureAwait(false);
-                await _sink
-                    .CompleteEndingAsync()
-                    .ConfigureAwait(false);
+
+                if (!_sink.IsAbandoned)
+                    await _sink
+                        .CompleteEndingAsync()
+                        .ConfigureAwait(false);
             }
 
             finally
             {
                 _sink.Dispose();
-                _output.Dispose();
+
+                if (!_sink.IsAbandoned) _output.Dispose();
             }
         }
 #endif
@@ -138,15 +152,18 @@ namespace EmbedIO.Internal
 
             try
             {
-                _sink.BeginEnding();
+                if (!_sink.IsAbandoned) _sink.BeginEnding();
+
                 _compressor.Dispose();
-                _sink.CompleteEnding();
+
+                if (!_sink.IsAbandoned) _sink.CompleteEnding();
             }
 
             finally
             {
                 _sink.Dispose();
-                _output.Dispose();
+
+                if (!_sink.IsAbandoned) _output.Dispose();
             }
         }
 
@@ -155,10 +172,19 @@ namespace EmbedIO.Internal
             // Borrowed: the owner disposes the output after the sink.
             private readonly BorrowedResource<Stream> _output;
             private bool _ending;
+            private bool _abandoned;
             private byte[]? _captured;
             private int _capturedLength;
 
             internal Sink(Stream output) => _output = new BorrowedResource<Stream>(output);
+
+            internal bool IsAbandoned => Volatile.Read(ref _abandoned);
+
+            internal void Abandon()
+            {
+                Volatile.Write(ref _abandoned, true);
+                Release();
+            }
 
             public override bool CanRead => false;
             public override bool CanSeek => false;
@@ -177,13 +203,20 @@ namespace EmbedIO.Internal
 
             public override void SetLength(long value) => throw new NotSupportedException();
 
-            public override void Flush() => _output.Value.Flush();
+            public override void Flush()
+            {
+                if (Volatile.Read(ref _abandoned)) return;
+
+                _output.Value.Flush();
+            }
 
             public override Task FlushAsync(CancellationToken cancellationToken) =>
-                _output.Value.FlushAsync(cancellationToken);
+                Volatile.Read(ref _abandoned) ? Task.CompletedTask : _output.Value.FlushAsync(cancellationToken);
 
             public override void Write(byte[] buffer, int offset, int count)
             {
+                if (Volatile.Read(ref _abandoned)) return;
+
                 if (!_ending)
                 {
                     _output.Value.Write(buffer, offset, count);
@@ -198,6 +231,8 @@ namespace EmbedIO.Internal
 
             public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             {
+                if (Volatile.Read(ref _abandoned)) return Task.CompletedTask;
+
                 if (!_ending) return _output.Value.WriteAsync(buffer, offset, count, cancellationToken);
 
                 if (cancellationToken.IsCancellationRequested) return Task.FromCanceled(cancellationToken);
@@ -245,6 +280,8 @@ namespace EmbedIO.Internal
 #if NET10_0_OR_GREATER
             public override void Write(ReadOnlySpan<byte> buffer)
             {
+                if (Volatile.Read(ref _abandoned)) return;
+
                 if (!_ending)
                 {
                     _output.Value.Write(buffer);
@@ -262,6 +299,8 @@ namespace EmbedIO.Internal
                 CancellationToken cancellationToken = default
             )
             {
+                if (Volatile.Read(ref _abandoned)) return default;
+
                 if (!_ending) return _output.Value.WriteAsync(buffer, cancellationToken);
 
                 if (cancellationToken.IsCancellationRequested) return ValueTask.FromCanceled(cancellationToken);
@@ -291,7 +330,7 @@ namespace EmbedIO.Internal
             // ordinary write when the output cannot end the body itself.
             internal void CompleteEnding()
             {
-                if (_captured == null || _capturedLength == 0) return;
+                if (Volatile.Read(ref _abandoned) || _captured == null || _capturedLength == 0) return;
 
                 if (_output.Value is IEndingBodyOutput ending) ending.WriteEnding(_captured, 0, _capturedLength);
 
@@ -302,7 +341,7 @@ namespace EmbedIO.Internal
 
             internal async Task CompleteEndingAsync()
             {
-                if (_captured == null || _capturedLength == 0) return;
+                if (Volatile.Read(ref _abandoned) || _captured == null || _capturedLength == 0) return;
 
                 if (_output.Value is IEndingBodyOutput ending)
                     await ending

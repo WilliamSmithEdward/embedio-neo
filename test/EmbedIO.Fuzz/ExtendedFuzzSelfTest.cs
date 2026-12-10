@@ -24,7 +24,8 @@ internal static class ExtendedFuzzSelfTest
                 "lifecycle.response-isolation",
                 (trace, token, fault) => LifecycleFuzz.RunCoreAsync(trace, fault, token)
             ),
-            ("file-mutation", "files.current-representation", FileMutationFuzz.RunCoreAsync)
+            ("file-mutation", "files.current-representation", FileMutationFuzz.RunCoreAsync),
+            ("json-streaming-http1", "json-stream.record-value", JsonStreamingFuzz.Http1CoreAsync)
         };
 
         foreach (var (name, invariant, run) in cases)

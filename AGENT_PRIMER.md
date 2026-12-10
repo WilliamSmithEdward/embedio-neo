@@ -853,14 +853,27 @@ Streaming JSON requires EmbedIO-Neo 2.5.0 or later. Return
 `JsonStream.Ndjson(source, itemTypeInfo)` as `NdjsonStream<T>`; `Task` results
 are also supported by generated/reflection bindings. Owned controllers stay
 alive through streaming cleanup; non-streaming disposal timing and serializers
-are unchanged. Use generated item metadata for AOT. Defaults are a 1 MiB
+are unchanged. Use generated item metadata for AOT (set
+`[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]`
+when models carry nullable `byte[]?` fields so `null` serializes as JSON `null`
+instead of `""`). Defaults are a 1 MiB
 per-record limit, flush after each record and no compression preference.
 The sequence is not collected; producer cancellation is cooperative and a
 remote disconnect may only be detected by a later write. After commitment,
 failures interrupt the response rather than appending an error or a successful
-ending. Clients must handle incomplete arrays/streams. See
+ending (including when `preferCompression: true` is enabled: the compressor is
+abandoned so no final block or terminator is emitted and the primary failure is
+not wrapped in an output-disposal `AggregateException`). Clients must handle
+incomplete arrays/streams. For manual streaming via `OpenResponseStream` or
+`OpenResponseText` (buffered or unbuffered), do not wrap the returned stream or
+writer in `using` / `await using` around fallible producer loops: disposal
+during exception unwinding commits or terminates the partial body as a complete
+`200 OK` before `ExceptionHandler` runs; dispose only on success or use
+`JsonStream` / `HttpResults.Stream`. See
 [streaming JSON](docs/guides/streaming-json.md) for a complete program,
-client examples, NDJSON schema conventions and buffer/lifetime limits.
+client examples, NDJSON schema conventions and buffer/lifetime limits, and
+[deferred responses](docs/user-reports/deferred-responses.md) for commitment
+and unwinding rules.
 
 ## 11. WebSockets
 
