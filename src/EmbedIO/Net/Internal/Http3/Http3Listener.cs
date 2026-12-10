@@ -42,7 +42,8 @@ namespace EmbedIO.Net.Internal.Http3
                 source,
                 policy,
                 ValidateAddresses,
-                WebTransport?.DatagramMaximumAge
+                WebTransport?.DatagramMaximumAge,
+                WebTransport?.DatagramCongestionFloor
             );
             _certificates = certificates ?? throw new ArgumentNullException(nameof(certificates));
             _bodyPolicy = bodyPolicy;

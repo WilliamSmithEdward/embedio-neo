@@ -386,6 +386,60 @@ namespace EmbedIO.Tests
             }
         }
 
+        [Test]
+        public async Task WebTransportServerPassesDatagramCongestionFloorToItsBinding()
+        {
+            using var certificate = Certificate();
+            var prefix = Prefix();
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var server = WebTransportServer(
+                prefix,
+                certificate,
+                webTransport =>
+                {
+                    webTransport.DatagramMaximumAge = TimeSpan.FromMilliseconds(60);
+                    webTransport.DatagramCongestionFloor = 8192;
+                },
+                _ => Task.CompletedTask
+            );
+            var running = server.RunAsync(stop.Token);
+
+            try
+            {
+                using var client = Client(certificate);
+                Assert.That(await client.GetStringAsync(prefix + "healthy", stop.Token), Is.EqualTo("healthy"));
+
+                var sessionField = server.Listener
+                    .GetType()
+                    .GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? throw new AssertionException("Missing _session field on Http3Listener.");
+                var session = sessionField.GetValue(server.Listener)
+                    ?? throw new AssertionException("Missing active Http3Listener session.");
+                var listenersField = session
+                    .GetType()
+                    .GetField("_listeners", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? throw new AssertionException("Missing _listeners field on Http3Listener session.");
+                var listeners = listenersField.GetValue(session) as System.Collections.IDictionary
+                    ?? throw new AssertionException("Missing _listeners dictionary.");
+                Assert.That(listeners.Count, Is.GreaterThan(0));
+
+                foreach (var binding in listeners.Keys)
+                {
+                    var floorField = binding
+                        .GetType()
+                        .GetField("_datagramCongestionFloor", BindingFlags.Instance | BindingFlags.NonPublic)
+                        ?? throw new AssertionException("Missing _datagramCongestionFloor field on binding.");
+                    Assert.That(floorField.GetValue(binding), Is.EqualTo(8192));
+                }
+            }
+
+            finally
+            {
+                stop.Cancel();
+                await running.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
         // With WebTransport enabled the server reads the first integer of every request
         // stream to recognize the 0x41 signal, then replays it to the request reader.
         // Whatever the stream holds, the request must end exactly as it does without.

@@ -4,6 +4,17 @@
 
 ### Added
 
+- `WebTransportOptions.DatagramCongestionFloor` adds an opt-in bytes-in-flight
+  floor (`null` by default; otherwise `1200` to `65536` bytes inclusive) that
+  lets outbound WebTransport datagrams continue sending past a loss-collapsed
+  QUIC congestion window while ACK-delay-adjusted RTT shows no growing
+  bottleneck queue (excess at most `max(minimumRtt / 4, 5 ms)` after at least
+  one RTT sample). This departs from RFC 9221 section 5.4 and is intended only
+  for low-rate real-time flows paired with `DatagramMaximumAge`; reliable stream
+  and control frames never use the floor, anti-amplification limits still apply,
+  and bytes in flight never exceed `max(congestionWindow, DatagramCongestionFloor)`.
+  Thanks to Christian Becker (`@ilogixxDE`) for the problem report, path
+  simulation, measurements, and original design in #642 (#646).
 - `WebTransportOptions.DatagramMaximumAge` lets applications cap how long queued
   outbound WebTransport datagrams wait in the QUIC connection's send queue before
   being dropped unsent (`null` by default for unlimited queueing; otherwise

@@ -142,5 +142,86 @@ namespace EmbedIO.Tests
                 .AsTask()
                 .WaitAsync(TimeSpan.FromSeconds(10));
         }
+
+        [TestCase(0)]
+        [TestCase(1199)]
+        [TestCase(65537)]
+        public void ListenerBindingRejectsOutOfRangeDatagramCongestionFloor(int floor)
+        {
+            var assembly = typeof(WebServer).Assembly;
+            var bindingType = assembly.GetType("EmbedIO.Net.Internal.Http3.EmbedIOQuicListenerBinding")
+                ?? throw new AssertionException("Missing EmbedIO.Quic listener binding.");
+            var sessionType = assembly.GetType("EmbedIO.Quic.TlsSession")
+                ?? throw new AssertionException("Missing TLS session type.");
+            var parameter = Expression.Parameter(typeof(byte[]));
+            var unused = Expression
+                .Lambda(
+                    typeof(Func<,>).MakeGenericType(typeof(byte[]), sessionType),
+                    Expression.Throw(Expression.New(typeof(InvalidOperationException)), sessionType),
+                    parameter
+                )
+                .Compile();
+
+            var failure = Assert.Throws<TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    bindingType,
+                    BindingFlags.Instance | BindingFlags.NonPublic,
+                    null,
+                    [
+                        new IPEndPoint(IPAddress.Loopback, 0),
+                        unused,
+                        false,
+                        null,
+                        (int?)floor
+                    ],
+                    null
+                )
+            );
+            Assert.That(failure?.InnerException, Is.InstanceOf<ArgumentOutOfRangeException>());
+        }
+
+        [TestCase(null)]
+        [TestCase(1200)]
+        [TestCase(65536)]
+        public async Task ListenerBindingAcceptsValidDatagramCongestionFloor(int? floor)
+        {
+            var assembly = typeof(WebServer).Assembly;
+            var bindingType = assembly.GetType("EmbedIO.Net.Internal.Http3.EmbedIOQuicListenerBinding")
+                ?? throw new AssertionException("Missing EmbedIO.Quic listener binding.");
+            var sessionType = assembly.GetType("EmbedIO.Quic.TlsSession")
+                ?? throw new AssertionException("Missing TLS session type.");
+            var parameter = Expression.Parameter(typeof(byte[]));
+            var unused = Expression
+                .Lambda(
+                    typeof(Func<,>).MakeGenericType(typeof(byte[]), sessionType),
+                    Expression.Throw(Expression.New(typeof(InvalidOperationException)), sessionType),
+                    parameter
+                )
+                .Compile();
+
+            var binding = Activator.CreateInstance(
+                bindingType,
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [
+                    new IPEndPoint(IPAddress.Loopback, 0),
+                    unused,
+                    false,
+                    null,
+                    floor
+                ],
+                null
+            ) as IAsyncDisposable
+                ?? throw new AssertionException("The binding is not asynchronously disposable.");
+
+            var field = bindingType.GetField("_datagramCongestionFloor", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new AssertionException("Missing _datagramCongestionFloor field.");
+            Assert.That(field.GetValue(binding), Is.EqualTo(floor ?? 0));
+
+            await binding
+                .DisposeAsync()
+                .AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(10));
+        }
     }
 }
