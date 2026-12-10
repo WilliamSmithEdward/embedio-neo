@@ -178,7 +178,7 @@ jobs:
         shell: bash
         env:
           EMBEDIO_REQUIRE_QUIC: '1'
-          EMBEDIO_MINIMUM_REGRESSION_TESTS: '7645'
+          EMBEDIO_MINIMUM_REGRESSION_TESTS: '7648'
           # Scheduling allowance; case deadlines and discovery stay enforced.
           EMBEDIO_REGRESSION_TIMEOUT: '12m'
         run: |
@@ -249,7 +249,7 @@ jobs:
             dotnet test --project test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-build \
               --filter 'FullyQualifiedName~Issue38_MacAcceptReset|FullyQualifiedName~IncompleteAndDisconnectedClientsDoNotStopHealthyRequests' \
               --report-trx --results-directory "TestResults/mac-reset-$iteration" \
-              --timeout 2m --minimum-expected-tests 17
+              --timeout 2m --minimum-expected-tests 20
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
