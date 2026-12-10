@@ -4937,3 +4937,75 @@ image 20261102.0473.1).
 
 - Find out why macOS 26.7.2 makes no revocation request, and whether a different responder
   setup would get one.
+
+## WebTransport datagram maximum age and wildcard HTTP/3 authority ports
+
+Issue #645 (following problem report, measurements, and original design from Christian Becker,
+`@ilogixxDE`, in #641) adds two independent capabilities: an optional per-connection maximum
+queue age for unreliable QUIC DATAGRAM frames, and wildcard HTTP/3 prefix matching when a
+client's `:authority` carries a translated public port behind NAT or port forwarding.
+
+### Change
+
+- `WebTransportOptions.DatagramMaximumAge` (`TimeSpan?`, default `null`) accepts values
+  strictly greater than `TimeSpan.Zero` and up to one minute (`TimeSpan.FromMinutes(1)`),
+  throwing `ArgumentOutOfRangeException` outside that range and `InvalidOperationException`
+  after the server locks the options.
+- `Http3Listener` forwards `WebTransport?.DatagramMaximumAge` through `Http3ListenerBinding.Bind`
+  into `EmbedIOQuicListenerBinding`, which re-validates the range before binding a UDP socket
+  and passes `DatagramMaximumAgeMilliseconds` into `QuicConnectionLimits`. `QuicConnectionLimits.Validate()`
+  rejects negative, `NaN`, or infinite values with `ArgumentOutOfRangeException`.
+- `Delivery.Expires` (`double?`) is stamped only on unreliable application frames (`!reliable`)
+  when `DatagramMaximumAgeMilliseconds > 0`, computed as `_now + _limits.DatagramMaximumAgeMilliseconds`.
+  Reliable frames (`STREAM`, `MAX_STREAM_DATA`, `STOP_SENDING`, `RESET_STREAM`, and other control
+  frames) and already-transmitted datagrams are never expired.
+- `QuicConnection` drops expired queued deliveries (`Expires <= _now`) in `DiscardStaleFront`
+  (at the start of `Drain`, before deferred promotion, stream pruning, and delayed-ACK checks),
+  in `PromoteDeferred`, while coalescing frames in `Join`, and in `Drain`'s transmit loop before
+  `PrepareKeys` and `CanSend`. Each dropped delivery increments `internal int QuicConnection.ExpiredDatagrams`.
+  Congestion-window enforcement and the 32-entry application queue bound remain unchanged.
+- `Http3Listener.Session.Matches` requires `prefix.Port == uri.Port` only for named prefixes;
+  wildcard prefixes (`*` and `+`) match on `prefix.Port == local.Port` and path so requests
+  arriving through NAT or port forwarding with a translated authority port or an omitted default
+  port 443 are dispatched normally.
+
+### Validation
+
+- `DatagramExpiryTests` in `test/EmbedIO.Quic/DatagramExpiryTests.cs` (11 self-test cases)
+  exercises expired (`Expires < _now`), exact-deadline (`Expires == _now`), non-expired
+  (`Expires > _now`), unbounded (`Expires == null` after 5,000 ms), shared-packet mixed
+  `[stream, expired]` and `[stream, expired, fresh]` frames, congestion-window-blocked expiry
+  with fresh datagram delivery upon window reopen (with `SharePackets` both `false` and `true`),
+  deferred-queue expiry during `PromoteDeferred`, `QuicConnectionLimits.Validate` and
+  `QuicConnection` constructor rejection for negative / `NaN` / infinite bounds,
+  `QueueApplicationFrame` expiry stamping, and post-transmission non-expiry across PTO.
+- `EmbedIO.Quic.Development.dll self-test` passed on both Linux (pinned .NET SDK 10.0.404
+  container) and Windows (`Datagram-expiry: 11`, `primitiveAssertions: 10076`), and
+  `schannel-self-test` passed on Windows (`credentialKinds: 2`, `concurrentContexts: 64`,
+  0 leaks).
+- NUnit regression coverage adds 19 cases (discovery floor raised from 7,648 to 7,667):
+  6 cases in `WebTransportOptionsTest`, 6 cases in `Http3ListenerTest` (wildcard `*`/`+` and
+  named `localhost` across explicit translated ports and omitted default port 443, plus path
+  scoping), 6 cases in `Http3ListenerTest.BindingShutdown` (`EmbedIOQuicListenerBinding` range
+  validation and stored millisecond limit), and 1 live end-to-end case in
+  `Http3ListenerTest.WebTransport` confirming `WebServer` propagates `DatagramMaximumAge` into
+  the active binding.
+- Focused Windows regressions (`FullyQualifiedName~Http3Listener|FullyQualifiedName~WebTransportOptionsTest`
+  with `EMBEDIO_REQUIRE_QUIC=1`): 237 total, 236 passed, 1 skipped (Linux-only
+  `Http3DatagramDestinationErrorsPreserveHealthyRequests`), 0 failed.
+- Multi-seed local QUIC fuzzing via `EmbedIO.Fuzz.dll` across seeds `1729`, `106458`, and
+  `211187`: `--fscheck` (10,000 cases per property across 14 properties x 3 seeds), `--quic-core`
+  (25,000 cases across 8 targets x 3 seeds = 75,000 cases), `--state-machines quic-recovery`
+  (5,000 cases x 3 seeds = 15,000 cases), and `--state-machines quic-lifecycle` (5,000 cases x
+  3 seeds = 15,000 cases); all passed with 0 failures.
+- Source quality, formatting, analyzer diagnostics (`netstandard2.0` and `net10.0` in Release,
+  0 warnings and 0 errors), and suppression guards passed locally.
+- Note on performance evidence: `@ilogixxDE` reported external Windows 11 measurements in #641
+  under simulated network loss for a 100 Hz WebTransport datagram workload; those measurements
+  are contributor-reported context and were not reproduced in this repository.
+
+### Left
+
+- Hosted cross-platform CI (Linux, Windows, macOS desktop test matrix, Static analysis,
+  WebTransport interop, Portable QUIC TLS, Security, Malware scan, Fuzz, Coverage-guided
+  fuzzing, and AFL++ parser campaign) validates the exact PR head on push.

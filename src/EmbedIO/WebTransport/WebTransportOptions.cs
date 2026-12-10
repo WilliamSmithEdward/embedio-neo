@@ -19,10 +19,12 @@ namespace EmbedIO
     /// </remarks>
     public sealed class WebTransportOptions : ConfiguredObject
     {
+        internal static readonly TimeSpan MaximumDatagramAge = TimeSpan.FromMinutes(1);
         private int _maximumSessionsPerConnection = 1;
         private int _maximumIncomingStreamsPerSession = 100;
         private bool _acceptBrowserDraft02 = true;
         private bool _acceptBrowserDraft14 = true;
+        private TimeSpan? _datagramMaximumAge;
 
         /// <summary>
         /// Gets or sets how many sessions one HTTP/3 connection may hold at once. The default is 1.
@@ -107,6 +109,35 @@ namespace EmbedIO
             {
                 EnsureConfigurationNotLocked();
                 _acceptBrowserDraft14 = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets how long an outbound WebTransport datagram may wait in the QUIC connection's send queue
+        /// before it is dropped unsent. The default is <see langword="null"/>, which queues datagrams without
+        /// a time limit until they can be sent.
+        /// </summary>
+        /// <remarks>
+        /// Setting a finite maximum age bounds send-queue latency under packet loss and congestion for
+        /// real-time traffic such as media frames. Already-transmitted datagrams are unaffected, and reliable
+        /// stream and control frames never expire. Setting this property to <see langword="null"/> restores
+        /// unlimited queueing.
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">This property is being set, and the options are locked.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// A non-null value is less than or equal to <see cref="TimeSpan.Zero"/> or greater than one minute.
+        /// </exception>
+        public TimeSpan? DatagramMaximumAge
+        {
+            get => _datagramMaximumAge;
+            set
+            {
+                EnsureConfigurationNotLocked();
+
+                if (value is { } age && (age <= TimeSpan.Zero || age > MaximumDatagramAge))
+                    throw new ArgumentOutOfRangeException(nameof(value));
+
+                _datagramMaximumAge = value;
             }
         }
 

@@ -49,6 +49,7 @@ namespace EmbedIO.Net.Internal.Http3
             FullMode = BoundedChannelFullMode.Wait
         });
         private readonly IPEndPoint _local;
+        private readonly double _datagramMaximumAgeMilliseconds;
         private readonly Task _loop;
         private readonly EmbedIOQuicTlsFactory? _tls;
         private readonly object _lifetime = new();
@@ -75,16 +76,32 @@ namespace EmbedIO.Net.Internal.Http3
         private const int SocketBufferBytes = 4 << 20;
 
         internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, Func<byte[], TlsSession> createTls)
-            : this(endpoint, createTls, false)
+            : this(endpoint, createTls, false, null)
         { }
 
         // Once constructed, the binding owns the factory and disposes it, with the credentials
         // it cached, after the binding's connections.
-        internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, EmbedIOQuicTlsFactory tls) : this(endpoint, tls, false)
+        internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, EmbedIOQuicTlsFactory tls)
+            : this(endpoint, tls, false, null)
         { }
 
         internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, EmbedIOQuicTlsFactory tls, bool validateAddresses)
-            : this(endpoint, (tls ?? throw new ArgumentNullException(nameof(tls))).Create, validateAddresses, tls)
+            : this(endpoint, tls, validateAddresses, null)
+        { }
+
+        internal EmbedIOQuicListenerBinding(
+            IPEndPoint endpoint,
+            EmbedIOQuicTlsFactory tls,
+            bool validateAddresses,
+            TimeSpan? datagramMaximumAge
+        )
+            : this(
+                endpoint,
+                (tls ?? throw new ArgumentNullException(nameof(tls))).Create,
+                validateAddresses,
+                datagramMaximumAge,
+                tls
+            )
         { }
 
         // With validateAddresses every new connection must first return a Retry's token.
@@ -92,18 +109,32 @@ namespace EmbedIO.Net.Internal.Http3
             IPEndPoint endpoint,
             Func<byte[], TlsSession> createTls,
             bool validateAddresses
-        ) : this(endpoint, createTls, validateAddresses, null)
+        ) : this(endpoint, createTls, validateAddresses, null, null)
+        { }
+
+        internal EmbedIOQuicListenerBinding(
+            IPEndPoint endpoint,
+            Func<byte[], TlsSession> createTls,
+            bool validateAddresses,
+            TimeSpan? datagramMaximumAge
+        ) : this(endpoint, createTls, validateAddresses, datagramMaximumAge, null)
         { }
 
         private EmbedIOQuicListenerBinding(
             IPEndPoint endpoint,
             Func<byte[], TlsSession> createTls,
             bool validateAddresses,
+            TimeSpan? datagramMaximumAge,
             EmbedIOQuicTlsFactory? tls
         )
         {
             ArgumentNullException.ThrowIfNull(endpoint);
             ArgumentNullException.ThrowIfNull(createTls);
+
+            if (datagramMaximumAge is { } age && (age <= TimeSpan.Zero || age > WebTransportOptions.MaximumDatagramAge))
+                throw new ArgumentOutOfRangeException(nameof(datagramMaximumAge));
+
+            _datagramMaximumAgeMilliseconds = datagramMaximumAge?.TotalMilliseconds ?? 0;
             _tls = tls;
             _socket = new Socket(endpoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
 
@@ -242,7 +273,8 @@ namespace EmbedIO.Net.Internal.Http3
                     InboundBidirectionalStreams = 128,
                     InboundUnidirectionalStreams = 16,
                     IdleTimeoutMilliseconds = 60000,
-                    SharePackets = true
+                    SharePackets = true,
+                    DatagramMaximumAgeMilliseconds = _datagramMaximumAgeMilliseconds
                 },
                 connectionIds: owner.ConnectionIds,
                 retry: owner.Retry

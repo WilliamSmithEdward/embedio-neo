@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- `WebTransportOptions.DatagramMaximumAge` lets applications cap how long queued
+  outbound WebTransport datagrams wait in the QUIC connection's send queue before
+  being dropped unsent (`null` by default for unlimited queueing; otherwise
+  `> TimeSpan.Zero` and `<= 1 minute`). Reliable stream and control frames,
+  already-transmitted datagrams, congestion-window enforcement, and the 32-entry
+  application datagram queue remain unchanged. Thanks to Christian Becker
+  (`@ilogixxDE`) for the problem report, measurements, and original design in
+  #641 (#645).
+
 ### Changed
 
 - Runtime dependencies move from 10.0.15 to 11.0.1 (remediating
@@ -12,6 +23,16 @@
   Microsoft.Bcl.Cryptography 10.0.16 to lift Microsoft.IdentityModel.Tokens'
   transitive dependency above GHSA-jhxf-6qff-p2jg. Public APIs, defaults and
   targets are unchanged.
+
+### Fixed
+
+- Wildcard HTTP/3 prefixes (`*` and `+`) now accept requests whose `:authority`
+  names a translated public port or omits the default HTTPS port 443 behind NAT
+  or port forwarding, matching the TCP listener's wildcard behavior while keeping
+  the local listening port and path checks intact. Named prefixes continue to
+  require both host and port to match `:authority` and return 404 when either
+  differs. Thanks to Christian Becker (`@ilogixxDE`) for the report and original
+  design in #641 (#645).
 
 ## [2.19.1] - 2026-10-31
 

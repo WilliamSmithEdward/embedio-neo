@@ -17,6 +17,7 @@ namespace EmbedIO.Quic
             TlsHelloTests.Run();
             ConnectionCoreTests.Run();
             PacketSharingTests.Run();
+            DatagramExpiryTests.Run();
 
             foreach (var number in new ulong[]
             {

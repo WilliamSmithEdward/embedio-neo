@@ -19,6 +19,7 @@ namespace EmbedIO.Tests
                 Assert.That(options.MaximumIncomingStreamsPerSession, Is.EqualTo(100));
                 Assert.That(options.AcceptBrowserDraft02, Is.True);
                 Assert.That(options.AcceptBrowserDraft14, Is.True);
+                Assert.That(options.DatagramMaximumAge, Is.Null);
             }
         }
 
@@ -57,6 +58,31 @@ namespace EmbedIO.Tests
                 () => _ = new WebTransportOptions { MaximumIncomingStreamsPerSession = value }
             );
 
+        [TestCase(1)]
+        [TestCase(60000)]
+        public void DatagramMaximumAgesInsideTheRangeAreKept(int milliseconds)
+        {
+            var expected = TimeSpan.FromMilliseconds(milliseconds);
+            var options = new WebTransportOptions { DatagramMaximumAge = expected };
+            Assert.That(options.DatagramMaximumAge, Is.EqualTo(expected));
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        [TestCase(60001)]
+        public void DatagramMaximumAgesOutsideTheRangeAreRefused(int milliseconds) =>
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => _ = new WebTransportOptions { DatagramMaximumAge = TimeSpan.FromMilliseconds(milliseconds) }
+            );
+
+        [Test]
+        public void DatagramMaximumAgeCanBeClearedBackToNull()
+        {
+            var options = new WebTransportOptions { DatagramMaximumAge = TimeSpan.FromMilliseconds(60) };
+            options.DatagramMaximumAge = null;
+            Assert.That(options.DatagramMaximumAge, Is.Null);
+        }
+
         [Test]
         public void WithWebTransportInstallsNewSettingsChangedByTheCallback()
         {
@@ -68,6 +94,7 @@ namespace EmbedIO.Tests
                 webTransport.MaximumIncomingStreamsPerSession = 9;
                 webTransport.AcceptBrowserDraft02 = false;
                 webTransport.AcceptBrowserDraft14 = false;
+                webTransport.DatagramMaximumAge = TimeSpan.FromMilliseconds(60);
             });
             var installed = options.WebTransport
                 ?? throw new AssertionException("WithWebTransport installed no settings.");
@@ -79,6 +106,7 @@ namespace EmbedIO.Tests
                 Assert.That(installed.MaximumIncomingStreamsPerSession, Is.EqualTo(9));
                 Assert.That(installed.AcceptBrowserDraft02, Is.False);
                 Assert.That(installed.AcceptBrowserDraft14, Is.False);
+                Assert.That(installed.DatagramMaximumAge, Is.EqualTo(TimeSpan.FromMilliseconds(60)));
             }
 
             Assert.That(
@@ -108,6 +136,10 @@ namespace EmbedIO.Tests
                 // The server locked the settings before refusing them.
                 Assert.Throws<InvalidOperationException>(() => settings.MaximumSessionsPerConnection = 2);
                 Assert.Throws<InvalidOperationException>(() => settings.AcceptBrowserDraft14 = false);
+                Assert.Throws<InvalidOperationException>(
+                    () => settings.DatagramMaximumAge = TimeSpan.FromMilliseconds(60)
+                );
+                Assert.Throws<InvalidOperationException>(() => settings.DatagramMaximumAge = null);
                 Assert.Throws<InvalidOperationException>(() => options.WebTransport = null);
             }
         }

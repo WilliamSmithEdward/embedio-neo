@@ -209,10 +209,18 @@ One listener may own multiple HTTPS prefixes and UDP endpoints. `localhost` bind
 IPv4 loopback and, when enabled and available, IPv6 loopback. Wildcard hosts use the
 configured wildcard address family. Other DNS hosts bind their first resolved
 address; DNS failures do not widen the binding to all interfaces. Routing checks
-the receiving endpoint, authority and path. A prefix on another port cannot match
-a request arriving on this endpoint. Requests outside the registered prefixes get
-404. Multiple listener instances do not currently share the same UDP binding;
-combine their prefixes/modules in one WebServer instead.
+the receiving endpoint, authority and path: every prefix must match the receiving
+UDP socket's local port and the request path. Wildcard prefixes (`*` and `+`)
+accept any `:authority` host and port arriving on that listening port, including a
+public translated port or omitted default port 443 behind NAT or port forwarding,
+matching the TCP listener's wildcard behavior (unreleased on `main`; packages
+through 2.19.1 require `:authority`'s port to match the listening port even for
+wildcard prefixes). Named prefixes continue to require both the host
+(case-insensitive) and port to match `:authority`, returning 404 when either
+differs. A prefix on another port cannot match a request arriving on this endpoint.
+Requests outside the registered prefixes get 404. Multiple listener instances do
+not currently share the same UDP binding; combine their prefixes/modules in one
+WebServer instead.
 
 All bindings must succeed before accept loops start. Failed startup releases its
 earlier bindings. Failed peer TLS handshakes do not stop healthy acceptance.

@@ -14,6 +14,10 @@ namespace EmbedIO.Quic
         // soon as it is queued.
         internal bool SharePackets { get; init; }
 
+        // Maximum age in milliseconds for queued outbound unreliable datagrams before they are
+        // dropped unsent; 0 disables expiration.
+        internal double DatagramMaximumAgeMilliseconds { get; init; }
+
         internal void Validate()
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundBidirectionalStreams, 1);
@@ -21,6 +25,13 @@ namespace EmbedIO.Quic
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundUnidirectionalStreams, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(InboundUnidirectionalStreams, 1024);
             ArgumentOutOfRangeException.ThrowIfLessThan(IdleTimeoutMilliseconds, 1);
+
+            if (!double.IsFinite(DatagramMaximumAgeMilliseconds) || DatagramMaximumAgeMilliseconds < 0)
+                throw new ArgumentOutOfRangeException(
+                    nameof(DatagramMaximumAgeMilliseconds),
+                    DatagramMaximumAgeMilliseconds,
+                    "Datagram maximum age must be finite and non-negative."
+                );
         }
     }
 }

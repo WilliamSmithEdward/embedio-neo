@@ -61,5 +61,86 @@ namespace EmbedIO.Tests
                 }
             }
         }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        [TestCase(60001)]
+        public void ListenerBindingRejectsOutOfRangeDatagramMaximumAge(int milliseconds)
+        {
+            var assembly = typeof(WebServer).Assembly;
+            var bindingType = assembly.GetType("EmbedIO.Net.Internal.Http3.EmbedIOQuicListenerBinding")
+                ?? throw new AssertionException("Missing EmbedIO.Quic listener binding.");
+            var sessionType = assembly.GetType("EmbedIO.Quic.TlsSession")
+                ?? throw new AssertionException("Missing TLS session type.");
+            var parameter = Expression.Parameter(typeof(byte[]));
+            var unused = Expression
+                .Lambda(
+                    typeof(Func<,>).MakeGenericType(typeof(byte[]), sessionType),
+                    Expression.Throw(Expression.New(typeof(InvalidOperationException)), sessionType),
+                    parameter
+                )
+                .Compile();
+
+            var failure = Assert.Throws<TargetInvocationException>(
+                () => Activator.CreateInstance(
+                    bindingType,
+                    BindingFlags.Instance | BindingFlags.NonPublic,
+                    null,
+                    [
+                        new IPEndPoint(IPAddress.Loopback, 0),
+                        unused,
+                        false,
+                        (TimeSpan?)TimeSpan.FromMilliseconds(milliseconds)
+                    ],
+                    null
+                )
+            );
+            Assert.That(failure?.InnerException, Is.InstanceOf<ArgumentOutOfRangeException>());
+        }
+
+        [TestCase(null)]
+        [TestCase(1)]
+        [TestCase(60000)]
+        public async Task ListenerBindingAcceptsValidDatagramMaximumAge(int? milliseconds)
+        {
+            var assembly = typeof(WebServer).Assembly;
+            var bindingType = assembly.GetType("EmbedIO.Net.Internal.Http3.EmbedIOQuicListenerBinding")
+                ?? throw new AssertionException("Missing EmbedIO.Quic listener binding.");
+            var sessionType = assembly.GetType("EmbedIO.Quic.TlsSession")
+                ?? throw new AssertionException("Missing TLS session type.");
+            var parameter = Expression.Parameter(typeof(byte[]));
+            var unused = Expression
+                .Lambda(
+                    typeof(Func<,>).MakeGenericType(typeof(byte[]), sessionType),
+                    Expression.Throw(Expression.New(typeof(InvalidOperationException)), sessionType),
+                    parameter
+                )
+                .Compile();
+            TimeSpan? age = milliseconds.HasValue ? TimeSpan.FromMilliseconds(milliseconds.Value) : null;
+
+            var binding = Activator.CreateInstance(
+                bindingType,
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [
+                    new IPEndPoint(IPAddress.Loopback, 0),
+                    unused,
+                    false,
+                    age
+                ],
+                null
+            ) as IAsyncDisposable
+                ?? throw new AssertionException("The binding is not asynchronously disposable.");
+
+            var field = bindingType.GetField("_datagramMaximumAgeMilliseconds", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new AssertionException("Missing _datagramMaximumAgeMilliseconds field.");
+            var expected = age?.TotalMilliseconds ?? 0.0;
+            Assert.That(field.GetValue(binding), Is.EqualTo(expected));
+
+            await binding
+                .DisposeAsync()
+                .AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(10));
+        }
     }
 }
