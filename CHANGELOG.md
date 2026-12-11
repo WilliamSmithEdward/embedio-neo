@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-10
+
+Minor release adding opt-in WebTransport datagram queueing and congestion-floor
+controls, wildcard HTTP/3 translated authority-port matching, hardened compressed
+HTTP/1.1 JSON stream aborts, and .NET 11.0.1 runtime dependency updates.
+
 ### Added
 
 - `WebTransportOptions.DatagramCongestionFloor` adds an opt-in bytes-in-flight
@@ -14,7 +20,7 @@
   and control frames never use the floor, anti-amplification limits still apply,
   and bytes in flight never exceed `max(congestionWindow, DatagramCongestionFloor)`.
   Thanks to Christian Becker (`@ilogixxDE`) for the problem report, path
-  simulation, measurements, and original design in #642 (#646).
+  simulation, measurements, and original design in #642 (#646, #652).
 - `WebTransportOptions.DatagramMaximumAge` lets applications cap how long queued
   outbound WebTransport datagrams wait in the QUIC connection's send queue before
   being dropped unsent (`null` by default for unlimited queueing; otherwise
@@ -22,7 +28,7 @@
   already-transmitted datagrams, congestion-window enforcement, and the 32-entry
   application datagram queue remain unchanged. Thanks to Christian Becker
   (`@ilogixxDE`) for the problem report, measurements, and original design in
-  #641 (#645).
+  #641 (#645, #651).
 
 ### Changed
 
@@ -33,7 +39,7 @@
   older version of these packages must allow 11.0.1. `EmbedIO-Neo.Jwt` also pins
   Microsoft.Bcl.Cryptography 10.0.16 to lift Microsoft.IdentityModel.Tokens'
   transitive dependency above GHSA-jhxf-6qff-p2jg. Public APIs, defaults and
-  targets are unchanged.
+  targets are unchanged (#644).
 
 ### Fixed
 
@@ -43,7 +49,19 @@
   the local listening port and path checks intact. Named prefixes continue to
   require both host and port to match `:authority` and return 404 when either
   differs. Thanks to Christian Becker (`@ilogixxDE`) for the report and original
-  design in #641 (#645).
+  design in #641 (#645, #651).
+- Compressed HTTP/1.1 `JsonStream` responses now abandon `CompressedResponseStream`
+  on mid-stream failures so compressor disposal releases native and pooled buffers
+  without writing a final compression block or HTTP chunk terminator, and without
+  wrapping the primary failure in an `AggregateException` (#643).
+
+### Maintenance
+
+- Updated pinned .NET SDK to `10.0.404` (#606), pinned `PrettyCSharp` to `1.1.12`,
+  refreshed CI actions and security scanner pins (`YARA-X v1.25.0`, `YARA Forge
+  20261206`, `Semgrep 1.187.0`, `ClamAV 1.5.5`, `quic-go`), added macOS 26.7
+  revocation-skip handling (#605), expanded HTTP/1.1 data-integrity coverage and
+  state-machine fuzzing (#643), and hardened test fixtures (#648, #650).
 
 ## [2.19.1] - 2026-10-31
 

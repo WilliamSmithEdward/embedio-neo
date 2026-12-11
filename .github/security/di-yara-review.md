@@ -792,3 +792,36 @@ above and waived their unavailable matching-alert dismissal on 2026-10-31; no
 dismissal is claimed and no other exception is granted. Other matches, scanner
 errors and stale acceptances remain fatal. Private detailed evidence is retained
 under ignored `TestResults/release-2.19.1/yara-review`.
+
+## 2.20.0 release revalidation
+
+Written acceptance covers only `GODMODERULES_IDDQD_God_Mode_Rule` on:
+
+- `dist/EmbedIO-Neo.DependencyInjection.2.20.0-unpacked/lib/net10.0/EmbedIO.DependencyInjection.dll`
+- `dist/EmbedIO-Neo.DependencyInjection.2.20.0-unpacked/lib/netstandard2.0/EmbedIO.DependencyInjection.dll`
+
+2.20.0 ships from main after #652 (`15b96d73`). The pinned YARA-X 1.25.0
+(`yara-x-cli 1.25.0`, archive SHA-256 `d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8`)
+and YARA Forge 20261206 full rules (archive SHA-256
+`ece86369a161cbc127dd85717830c05d05c1cc8d1359513cfe4eb67ddf264fb0`, as pinned in
+`.github/security/yara.json`) were run with printed strings (`-s`) in the
+digest-pinned `.NET SDK 10.0.404` container
+(`mcr.microsoft.com/dotnet/sdk@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb`)
+with `--network=none` and a two-CPU limit on the local precommit 2.20.0 package.
+Each assembly matches only `Injection.pdb` once, inside compiler RSDS/CodeView
+debug-symbol filename metadata. No other rule or scanner error occurred.
+
+Precommit package SHA-256: `89b25d430f85d690fb880261e846538244970515df0455821a490a2b23f0cbc6`.
+
+| Target | Assembly SHA-256 | Match offset |
+| --- | --- | --- |
+| net10.0 | `b54e684cefda12484bb8a09932d19d6e37ebd0a823759ec9cedead9b199609c6` | `0x6c70` |
+| netstandard2.0 | `a0199f039101d17d13c0919344b4cccc668acfc722280fca1df83bd13ec4c192` | `0x757b` |
+
+Local hashes and offsets identify the reviewed precommit candidate, not final CI
+or release builds; full CI and tag-release malware scans remain required.
+Paginated GitHub code-scanning alert queries on 2026-12-10 expose no YARA alert
+to dismiss. William explicitly approved updating these two version-qualified
+2.20.0 paths after scanning the candidate binaries on 2026-12-10; no dismissal
+is claimed and no other exception is granted. Other matches, scanner errors and
+stale acceptances remain fatal.

@@ -99,14 +99,14 @@
       "EmbedIO-Neo": {
         "type": "Project",
         "dependencies": {
-          "EmbedIO-Neo.Quic.Native": "[2.19.1, )",
+          "EmbedIO-Neo.Quic.Native": "[2.20.0, )",
           "System.Threading.RateLimiting": "[11.0.1, )"
         }
       },
       "EmbedIO-Neo.DependencyInjection": {
         "type": "Project",
         "dependencies": {
-          "EmbedIO-Neo": "[2.19.1, )",
+          "EmbedIO-Neo": "[2.20.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[11.0.1, )"
         }
@@ -114,7 +114,7 @@
       "EmbedIO-Neo.Jwt": {
         "type": "Project",
         "dependencies": {
-          "EmbedIO-Neo": "[2.19.1, )",
+          "EmbedIO-Neo": "[2.20.0, )",
           "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )"
         }

@@ -5004,11 +5004,12 @@ client's `:authority` carries a translated public port behind NAT or port forwar
   under simulated network loss for a 100 Hz WebTransport datagram workload; those measurements
   are contributor-reported context and were not reproduced in this repository.
 
-### Left
+### Completed hosted validation
 
-- Hosted cross-platform CI (Linux, Windows, macOS desktop test matrix, Static analysis,
-  WebTransport interop, Portable QUIC TLS, Security, Malware scan, Fuzz, Coverage-guided
-  fuzzing, and AFL++ parser campaign) validates the exact PR head on push.
+- PR #651 merged to `main` as `77a765a8` after all hosted PR checks passed on the first run:
+  `CI passed` (run `48661366304`), `Security passed` (`48661365645`), `Malware scan passed`
+  (`48661365500`), `Fuzz` (`48661365598`), `Coverage-guided fuzzing` (`48661365480`), and
+  `AFL++ parser campaign` (`48661365528`). Ships in 2.20.0.
 
 ## WebTransport opt-in datagram congestion floor and RTT queueing gate
 
@@ -5096,8 +5097,9 @@ WebTransport `DATAGRAM` frames while RTT measurements indicate no growing bottle
   Chromium + EmbedIO-Neo 2.19.1 relay test at 5% random UDP loss in #642; those measurements are
   contributor-reported context and were not reproduced in this repository.
 
-### Left
+### Completed hosted validation
 
-- Hosted cross-platform CI (Linux, Windows, macOS desktop test matrix, Static analysis,
-  WebTransport interop, Portable QUIC TLS, Security, Malware scan, Fuzz, Coverage-guided
-  fuzzing, and AFL++ parser campaign) validates the exact PR head on push.
+- PR #652 merged to `main` as `15b96d73` after all hosted PR checks passed on the first run:
+  `CI passed` (run `48673791609`), `Security passed` (`48673791517`), `Malware scan passed`
+  (`48673791575`), `Fuzz` (`48673791597`), `Coverage-guided fuzzing` (`48673791645`), and
+  `AFL++ parser campaign` (`48673791657`). Ships in 2.20.0.
