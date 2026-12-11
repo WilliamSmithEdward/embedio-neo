@@ -130,6 +130,8 @@ namespace EmbedIO.Quic
         internal int ProbeTimeouts => _recovery.ProbeTimeouts;
         internal int CongestionEvents => _recovery.CongestionEvents;
         internal long BytesInFlight => _recovery.BytesInFlight;
+        internal double CongestionWindow => _recovery.CongestionWindow;
+        internal bool QueueingDelayLow => _recovery.QueueingDelayLow;
 
         private bool _addressValidated;
         private bool _parametersValidated;
@@ -771,6 +773,7 @@ namespace EmbedIO.Quic
         {
             var delivery = new Delivery(2, bytes, reliable)
             {
+                Datagram = !reliable,
                 Expires = !reliable && _limits.DatagramMaximumAgeMilliseconds > 0
                     ? _now + _limits.DatagramMaximumAgeMilliseconds
                     : null
@@ -778,6 +781,15 @@ namespace EmbedIO.Quic
             QueueRepeat(delivery, false);
             return delivery;
         }
+
+        private bool CanSendEliciting(Delivery delivery, int size, bool probe) =>
+            _recovery.CanSend(size, _now, probe) || CanUseDatagramFloor(delivery, size);
+
+        private bool CanUseDatagramFloor(Delivery delivery, int size) =>
+            delivery.Datagram
+                && _limits.DatagramCongestionFloor > 0
+                && _recovery.BytesInFlight + size <= _limits.DatagramCongestionFloor
+                && _recovery.QueueingDelayLow;
 
         private bool TryDropExpired(Delivery delivery)
         {
@@ -880,7 +892,11 @@ namespace EmbedIO.Quic
                     || frameBytes + next.Bytes.Length > room
                     || (next.Eliciting
                         && !urgent
-                        && !_recovery.CanSend(headerLength + 1 + frameBytes + next.Bytes.Length + 16, _now, false))
+                        && !CanSendEliciting(
+                            next,
+                            headerLength + (first.Level < 2 ? 1 : 0) + frameBytes + next.Bytes.Length + 16,
+                            false
+                        ))
                 )
                     return;
 
@@ -1076,8 +1092,11 @@ namespace EmbedIO.Quic
                 );
                 var size = headerLength + payloadLength + 16;
                 var allowance = path?.Allowance ?? (_addressValidated ? long.MaxValue : ReceivedBytes * 3 - SentBytes);
+                var probe = queue == _urgent;
+                var normalSend = !delivery.Eliciting || _recovery.CanSend(size, _now, probe);
+                var floorSend = !normalSend && CanUseDatagramFloor(delivery, size);
 
-                if (size > allowance || (delivery.Eliciting && !_recovery.CanSend(size, _now, queue == _urgent)))
+                if (size > allowance || (!normalSend && !floorSend))
                 {
                     if (path == null || (delivery.Path == null && queue == _pending && (_paths?.Count ?? 0) <= 1))
                         break;
@@ -1097,10 +1116,12 @@ namespace EmbedIO.Quic
                 if (_limits.SharePackets && delivery.Path == null && !delivery.PadToMinimum)
                 {
                     var frameBytes = delivery.Bytes.Length;
-                    var room = (int)Math.Min(Recovery.MaximumPacket, allowance)
-                        - headerLength
-                        - (level < 2 ? 1 : 0)
-                        - 16;
+                    var packetLimit = Math.Min(Recovery.MaximumPacket, allowance);
+
+                    if (floorSend)
+                        packetLimit = Math.Min(packetLimit, _limits.DatagramCongestionFloor - _recovery.BytesInFlight);
+
+                    var room = (int)packetLimit - headerLength - (level < 2 ? 1 : 0) - 16;
                     Join(
                         _urgent,
                         ref urgentVisits,

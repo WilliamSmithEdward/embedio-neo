@@ -20,6 +20,7 @@ namespace EmbedIO.Tests
                 Assert.That(options.AcceptBrowserDraft02, Is.True);
                 Assert.That(options.AcceptBrowserDraft14, Is.True);
                 Assert.That(options.DatagramMaximumAge, Is.Null);
+                Assert.That(options.DatagramCongestionFloor, Is.Null);
             }
         }
 
@@ -83,6 +84,30 @@ namespace EmbedIO.Tests
             Assert.That(options.DatagramMaximumAge, Is.Null);
         }
 
+        [TestCase(1200)]
+        [TestCase(65536)]
+        public void DatagramCongestionFloorsInsideTheRangeAreKept(int floor) =>
+            Assert.That(
+                new WebTransportOptions { DatagramCongestionFloor = floor }.DatagramCongestionFloor,
+                Is.EqualTo(floor)
+            );
+
+        [TestCase(0)]
+        [TestCase(1199)]
+        [TestCase(65537)]
+        public void DatagramCongestionFloorsOutsideTheRangeAreRefused(int floor) =>
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => _ = new WebTransportOptions { DatagramCongestionFloor = floor }
+            );
+
+        [Test]
+        public void DatagramCongestionFloorCanBeClearedBackToNull()
+        {
+            var options = new WebTransportOptions { DatagramCongestionFloor = 8192 };
+            options.DatagramCongestionFloor = null;
+            Assert.That(options.DatagramCongestionFloor, Is.Null);
+        }
+
         [Test]
         public void WithWebTransportInstallsNewSettingsChangedByTheCallback()
         {
@@ -95,6 +120,7 @@ namespace EmbedIO.Tests
                 webTransport.AcceptBrowserDraft02 = false;
                 webTransport.AcceptBrowserDraft14 = false;
                 webTransport.DatagramMaximumAge = TimeSpan.FromMilliseconds(60);
+                webTransport.DatagramCongestionFloor = 8192;
             });
             var installed = options.WebTransport
                 ?? throw new AssertionException("WithWebTransport installed no settings.");
@@ -107,6 +133,7 @@ namespace EmbedIO.Tests
                 Assert.That(installed.AcceptBrowserDraft02, Is.False);
                 Assert.That(installed.AcceptBrowserDraft14, Is.False);
                 Assert.That(installed.DatagramMaximumAge, Is.EqualTo(TimeSpan.FromMilliseconds(60)));
+                Assert.That(installed.DatagramCongestionFloor, Is.EqualTo(8192));
             }
 
             Assert.That(
@@ -140,6 +167,8 @@ namespace EmbedIO.Tests
                     () => settings.DatagramMaximumAge = TimeSpan.FromMilliseconds(60)
                 );
                 Assert.Throws<InvalidOperationException>(() => settings.DatagramMaximumAge = null);
+                Assert.Throws<InvalidOperationException>(() => settings.DatagramCongestionFloor = 8192);
+                Assert.Throws<InvalidOperationException>(() => settings.DatagramCongestionFloor = null);
                 Assert.Throws<InvalidOperationException>(() => options.WebTransport = null);
             }
         }

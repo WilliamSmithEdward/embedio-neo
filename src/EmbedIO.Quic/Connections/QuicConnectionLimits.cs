@@ -18,6 +18,10 @@ namespace EmbedIO.Quic
         // dropped unsent; 0 disables expiration.
         internal double DatagramMaximumAgeMilliseconds { get; init; }
 
+        // Opt-in bytes-in-flight floor for outbound unreliable datagrams while RTT queueing delay
+        // stays low; 0 disables the floor and keeps standard congestion control.
+        internal int DatagramCongestionFloor { get; init; }
+
         internal void Validate()
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(InboundBidirectionalStreams, 1);
@@ -32,6 +36,8 @@ namespace EmbedIO.Quic
                     DatagramMaximumAgeMilliseconds,
                     "Datagram maximum age must be finite and non-negative."
                 );
+
+            ArgumentOutOfRangeException.ThrowIfNegative(DatagramCongestionFloor);
         }
     }
 }

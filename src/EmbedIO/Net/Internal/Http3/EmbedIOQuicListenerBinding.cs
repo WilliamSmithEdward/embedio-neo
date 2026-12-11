@@ -50,6 +50,7 @@ namespace EmbedIO.Net.Internal.Http3
         });
         private readonly IPEndPoint _local;
         private readonly double _datagramMaximumAgeMilliseconds;
+        private readonly int _datagramCongestionFloor;
         private readonly Task _loop;
         private readonly EmbedIOQuicTlsFactory? _tls;
         private readonly object _lifetime = new();
@@ -76,17 +77,17 @@ namespace EmbedIO.Net.Internal.Http3
         private const int SocketBufferBytes = 4 << 20;
 
         internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, Func<byte[], TlsSession> createTls)
-            : this(endpoint, createTls, false, null)
+            : this(endpoint, createTls, false, null, null)
         { }
 
         // Once constructed, the binding owns the factory and disposes it, with the credentials
         // it cached, after the binding's connections.
         internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, EmbedIOQuicTlsFactory tls)
-            : this(endpoint, tls, false, null)
+            : this(endpoint, tls, false, null, null)
         { }
 
         internal EmbedIOQuicListenerBinding(IPEndPoint endpoint, EmbedIOQuicTlsFactory tls, bool validateAddresses)
-            : this(endpoint, tls, validateAddresses, null)
+            : this(endpoint, tls, validateAddresses, null, null)
         { }
 
         internal EmbedIOQuicListenerBinding(
@@ -94,12 +95,22 @@ namespace EmbedIO.Net.Internal.Http3
             EmbedIOQuicTlsFactory tls,
             bool validateAddresses,
             TimeSpan? datagramMaximumAge
+        ) : this(endpoint, tls, validateAddresses, datagramMaximumAge, null)
+        { }
+
+        internal EmbedIOQuicListenerBinding(
+            IPEndPoint endpoint,
+            EmbedIOQuicTlsFactory tls,
+            bool validateAddresses,
+            TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor
         )
             : this(
                 endpoint,
                 (tls ?? throw new ArgumentNullException(nameof(tls))).Create,
                 validateAddresses,
                 datagramMaximumAge,
+                datagramCongestionFloor,
                 tls
             )
         { }
@@ -109,7 +120,7 @@ namespace EmbedIO.Net.Internal.Http3
             IPEndPoint endpoint,
             Func<byte[], TlsSession> createTls,
             bool validateAddresses
-        ) : this(endpoint, createTls, validateAddresses, null, null)
+        ) : this(endpoint, createTls, validateAddresses, null, null, null)
         { }
 
         internal EmbedIOQuicListenerBinding(
@@ -117,7 +128,16 @@ namespace EmbedIO.Net.Internal.Http3
             Func<byte[], TlsSession> createTls,
             bool validateAddresses,
             TimeSpan? datagramMaximumAge
-        ) : this(endpoint, createTls, validateAddresses, datagramMaximumAge, null)
+        ) : this(endpoint, createTls, validateAddresses, datagramMaximumAge, null, null)
+        { }
+
+        internal EmbedIOQuicListenerBinding(
+            IPEndPoint endpoint,
+            Func<byte[], TlsSession> createTls,
+            bool validateAddresses,
+            TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor
+        ) : this(endpoint, createTls, validateAddresses, datagramMaximumAge, datagramCongestionFloor, null)
         { }
 
         private EmbedIOQuicListenerBinding(
@@ -125,6 +145,7 @@ namespace EmbedIO.Net.Internal.Http3
             Func<byte[], TlsSession> createTls,
             bool validateAddresses,
             TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor,
             EmbedIOQuicTlsFactory? tls
         )
         {
@@ -134,7 +155,15 @@ namespace EmbedIO.Net.Internal.Http3
             if (datagramMaximumAge is { } age && (age <= TimeSpan.Zero || age > WebTransportOptions.MaximumDatagramAge))
                 throw new ArgumentOutOfRangeException(nameof(datagramMaximumAge));
 
+            if (
+                datagramCongestionFloor is { } floor
+                && (floor < WebTransportOptions.MinimumDatagramCongestionFloor
+                    || floor > WebTransportOptions.MaximumDatagramCongestionFloor)
+            )
+                throw new ArgumentOutOfRangeException(nameof(datagramCongestionFloor));
+
             _datagramMaximumAgeMilliseconds = datagramMaximumAge?.TotalMilliseconds ?? 0;
+            _datagramCongestionFloor = datagramCongestionFloor ?? 0;
             _tls = tls;
             _socket = new Socket(endpoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
 
@@ -274,7 +303,8 @@ namespace EmbedIO.Net.Internal.Http3
                     InboundUnidirectionalStreams = 16,
                     IdleTimeoutMilliseconds = 60000,
                     SharePackets = true,
-                    DatagramMaximumAgeMilliseconds = _datagramMaximumAgeMilliseconds
+                    DatagramMaximumAgeMilliseconds = _datagramMaximumAgeMilliseconds,
+                    DatagramCongestionFloor = _datagramCongestionFloor
                 },
                 connectionIds: owner.ConnectionIds,
                 retry: owner.Retry

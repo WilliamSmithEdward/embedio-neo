@@ -23,6 +23,7 @@ namespace EmbedIO.Quic
         internal bool PadToMinimum { get; init; }
         internal QuicPathRoute? Path { get; init; }
         internal bool PreferValidatedPath { get; init; }
+        internal bool Datagram { get; init; }
         internal double? Expires { get; init; }
         internal bool Acknowledged { get; set; }
         internal bool Queued { get; set; }
@@ -240,6 +241,8 @@ namespace EmbedIO.Quic
         private double _minimumRtt = double.PositiveInfinity;
         private double _latestRtt = 333;
         private double _smoothedRtt = 333;
+        private double _adjustedMinimumRtt = double.PositiveInfinity;
+        private double _adjustedSmoothedRtt = 333;
         private double _variation = 166.5;
         private double _recoveryStart = -1;
         private double _firstSample = double.PositiveInfinity;
@@ -259,6 +262,9 @@ namespace EmbedIO.Quic
         internal int ProbeTimeouts { get; private set; }
         internal int CongestionEvents { get; private set; }
         internal double SmoothedRtt => _smoothedRtt;
+        internal bool QueueingDelayLow =>
+            !double.IsPositiveInfinity(_adjustedMinimumRtt)
+                && _adjustedSmoothedRtt - _adjustedMinimumRtt <= Math.Max(_adjustedMinimumRtt / 4, 5);
         internal double KeyRetention => 3 * (_smoothedRtt + Math.Max(4 * _variation, 1) + MaximumAckDelay);
         internal double MaximumAckDelay { get; set; } = 25;
         internal bool HandshakeConfirmed { get; set; }
@@ -479,12 +485,16 @@ namespace EmbedIO.Quic
             if (sample != null && eliciting)
             {
                 var elapsed = Math.Max(now - sample.Time, 0.001);
+                var ackDelay = level == 2 && HandshakeConfirmed && delay > 0 ? Math.Min(delay, MaximumAckDelay) : 0;
+                var adjusted = elapsed > ackDelay ? Math.Max(elapsed - ackDelay, 0.001) : elapsed;
                 _latestRtt = elapsed;
                 _minimumRtt = Math.Min(_minimumRtt, elapsed);
+                _adjustedMinimumRtt = Math.Min(_adjustedMinimumRtt, adjusted);
 
                 if (double.IsPositiveInfinity(_firstSample))
                 {
                     _smoothedRtt = elapsed;
+                    _adjustedSmoothedRtt = adjusted;
                     _variation = elapsed / 2;
                     _firstSample = now;
                 }
@@ -496,6 +506,7 @@ namespace EmbedIO.Quic
 
                     _variation = 0.75 * _variation + 0.25 * Math.Abs(_smoothedRtt - elapsed);
                     _smoothedRtt = 0.875 * _smoothedRtt + 0.125 * elapsed;
+                    _adjustedSmoothedRtt = 0.875 * _adjustedSmoothedRtt + 0.125 * adjusted;
                 }
             }
 
@@ -801,6 +812,8 @@ namespace EmbedIO.Quic
             CongestionWindow = MaximumBurst;
             _minimumRtt = double.PositiveInfinity;
             _latestRtt = _smoothedRtt = 333;
+            _adjustedMinimumRtt = double.PositiveInfinity;
+            _adjustedSmoothedRtt = 333;
             _variation = 166.5;
             _firstSample = _slowStartThreshold = double.PositiveInfinity;
             _recoveryStart = -1;

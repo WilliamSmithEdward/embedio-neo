@@ -28,14 +28,14 @@ namespace EmbedIO.Net.Internal.Http3
             IPEndPoint endpoint,
             ServerCertificateSource certificates,
             ServerTlsPolicy? policy
-        ) => Bind(endpoint, certificates, policy, false, null);
+        ) => Bind(endpoint, certificates, policy, false, null, null);
 
         internal static Http3ListenerBinding Bind(
             IPEndPoint endpoint,
             ServerCertificateSource certificates,
             ServerTlsPolicy? policy,
             bool validateAddresses
-        ) => Bind(endpoint, certificates, policy, validateAddresses, null);
+        ) => Bind(endpoint, certificates, policy, validateAddresses, null, null);
 
         internal static Http3ListenerBinding Bind(
             IPEndPoint endpoint,
@@ -43,13 +43,28 @@ namespace EmbedIO.Net.Internal.Http3
             ServerTlsPolicy? policy,
             bool validateAddresses,
             TimeSpan? datagramMaximumAge
+        ) => Bind(endpoint, certificates, policy, validateAddresses, datagramMaximumAge, null);
+
+        internal static Http3ListenerBinding Bind(
+            IPEndPoint endpoint,
+            ServerCertificateSource certificates,
+            ServerTlsPolicy? policy,
+            bool validateAddresses,
+            TimeSpan? datagramMaximumAge,
+            int? datagramCongestionFloor
         )
         {
             var tls = EmbedIOQuicTls.CreateFactory(certificates, policy);
 
             try
             {
-                return new EmbedIOQuicListenerBinding(endpoint, tls, validateAddresses, datagramMaximumAge);
+                return new EmbedIOQuicListenerBinding(
+                    endpoint,
+                    tls,
+                    validateAddresses,
+                    datagramMaximumAge,
+                    datagramCongestionFloor
+                );
             }
 
             catch

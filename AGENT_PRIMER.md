@@ -428,10 +428,15 @@ Unreleased `main` source (not in published 2.19.1) also adds optional
 `WebTransportOptions.DatagramMaximumAge` (`null` default for unlimited queueing, or
 `> TimeSpan.Zero` and `<= 1 minute` to drop stale queued outbound datagrams unsent
 under loss/congestion without affecting reliable frames, already-transmitted
-datagrams, or the 32-entry application queue) and updates wildcard (`*` / `+`)
-HTTP/3 prefixes to accept translated `:authority` ports (or omitted default port
-443) behind NAT or port forwarding while named prefixes continue requiring both
-host and port to match. See the
+datagrams, or the 32-entry application queue), opt-in
+`WebTransportOptions.DatagramCongestionFloor` (`null` default for standard RFC 9221
+congestion control, or `1200` to `65536` bytes to keep low-rate real-time datagrams
+sending past a loss-collapsed congestion window only while ACK-delay-adjusted RTT
+shows no growing bottleneck queue; departs from RFC 9221 section 5.4 and should be
+paired with `DatagramMaximumAge` for low-rate real-time flows only), and updates
+wildcard (`*` / `+`) HTTP/3 prefixes to accept translated `:authority` ports (or
+omitted default port 443) behind NAT or port forwarding while named prefixes
+continue requiring both host and port to match. See the
 [WebTransport guide](docs/guides/webtransport.md) and [HTTP/3 guide](docs/guides/http3.md). The independent
 EmbedIO.Quic generic transport core is under `src/EmbedIO.Quic`. Its separate
 `EmbedIO.Quic.Development` host is under `test/EmbedIO.Quic`, references the actual

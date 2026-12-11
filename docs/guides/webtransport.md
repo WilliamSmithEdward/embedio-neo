@@ -52,6 +52,7 @@ var server = new WebServer(options => options
 | `AcceptBrowserDraft02` | `true` | Also accept the draft-02 handshake browsers use. Set `false` to accept draft-16 only. |
 | `AcceptBrowserDraft14` | `true` | Also accept the draft-14 handshake Safari uses. Set `false` to refuse draft-14. |
 | `DatagramMaximumAge` | `null` | Optional maximum time an outbound datagram may wait in the QUIC connection's send queue before it is dropped unsent (`> TimeSpan.Zero` and `<= 1 minute`, or `null` for unlimited queueing). Unreleased on `main`; not in published 2.19.1. |
+| `DatagramCongestionFloor` | `null` | Opt-in bytes-in-flight floor (1200 to 65536 bytes, or `null` for standard RFC 9221 congestion control) letting low-rate real-time datagrams keep sending when random loss collapses the congestion window while RTT shows no growing bottleneck queue. Unreleased on `main`; not in published 2.19.1. |
 
 The settings are locked when the server is created. A server without
 `WithWebTransport` advertises nothing and serves the same requests as before.
@@ -255,6 +256,32 @@ datagrams are never retransmitted), reliable stream and control frames never
 expire, and the 32-entry application datagram queue and its `QueueFull` behavior
 remain unchanged. Leaving `DatagramMaximumAge` as `null` preserves unlimited
 queueing until the congestion window opens.
+
+On paths with random packet loss (such as Wi-Fi or mobile links), QUIC NewReno
+halves the congestion window on every loss event down to its two-packet minimum
+even without a bottleneck queue, which can stall low-rate real-time datagram
+flows behind a collapsed window. `WebTransportOptions.DatagramCongestionFloor`
+(unreleased on `main`; unavailable in published 2.19.1) accepts an opt-in
+bytes-in-flight floor from `1200` to `65536` bytes (`null` by default). Enabling
+a floor departs from [RFC 9221 section 5.4](https://www.rfc-editor.org/rfc/rfc9221.html#section-5.4)
+(which subjects `DATAGRAM` frames to standard congestion control); use it only
+for low-rate real-time media flows and pair it with `DatagramMaximumAge` so
+frames that still stall are dropped instead of delivered late.
+
+The floor stays inactive until at least one RTT sample is recorded and turns off
+automatically whenever ACK-delay-adjusted smoothed RTT exceeds the baseline
+minimum by more than `max(minimumRtt / 4, 5 ms)`, preventing extra packets from
+entering a filling bottleneck queue. Reliable stream and control frames never use
+the floor, anti-amplification limits still apply unconditionally, and bytes in
+flight never exceed `max(congestionWindow, DatagramCongestionFloor)`. Two
+limitations apply by design:
+
+- Send-queue draining stops at the first delivery held back by the congestion
+  window, so a datagram queued behind held reliable stream data waits behind it
+  rather than reordering ahead of it.
+- If a bottleneck queue is already standing during the connection's very first
+  RTT sample, that initial delay becomes part of the baseline minimum RTT and
+  cannot be detected as excess queueing by the RTT gate.
 
 In the browser, Safari 27 exposes only the newer `datagrams.createWritable()`, and
 Chromium only `datagrams.writable`, so a page that sends datagrams should use

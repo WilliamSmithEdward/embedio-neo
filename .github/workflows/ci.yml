@@ -178,7 +178,7 @@ jobs:
         shell: bash
         env:
           EMBEDIO_REQUIRE_QUIC: '1'
-          EMBEDIO_MINIMUM_REGRESSION_TESTS: '7667'
+          EMBEDIO_MINIMUM_REGRESSION_TESTS: '7680'
           # Scheduling allowance; case deadlines and discovery stay enforced.
           EMBEDIO_REGRESSION_TIMEOUT: '12m'
         run: |

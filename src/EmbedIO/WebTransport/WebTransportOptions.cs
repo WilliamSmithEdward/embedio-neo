@@ -20,11 +20,14 @@ namespace EmbedIO
     public sealed class WebTransportOptions : ConfiguredObject
     {
         internal static readonly TimeSpan MaximumDatagramAge = TimeSpan.FromMinutes(1);
+        internal const int MinimumDatagramCongestionFloor = 1200;
+        internal const int MaximumDatagramCongestionFloor = 65536;
         private int _maximumSessionsPerConnection = 1;
         private int _maximumIncomingStreamsPerSession = 100;
         private bool _acceptBrowserDraft02 = true;
         private bool _acceptBrowserDraft14 = true;
         private TimeSpan? _datagramMaximumAge;
+        private int? _datagramCongestionFloor;
 
         /// <summary>
         /// Gets or sets how many sessions one HTTP/3 connection may hold at once. The default is 1.
@@ -138,6 +141,44 @@ namespace EmbedIO
                     throw new ArgumentOutOfRangeException(nameof(value));
 
                 _datagramMaximumAge = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets an opt-in bytes-in-flight floor, in bytes, that lets outbound WebTransport datagrams
+        /// continue sending when loss has collapsed the QUIC congestion window and round-trip time shows no
+        /// growing bottleneck queue. The default is <see langword="null"/>, which applies standard RFC 9221
+        /// congestion control to datagrams.
+        /// </summary>
+        /// <remarks>
+        /// <para>Enabling a floor departs from RFC 9221 section 5.4 and is intended only for low-rate real-time
+        /// media flows paired with <see cref="DatagramMaximumAge"/>. Reliable stream and control frames never
+        /// use the floor, anti-amplification limits still apply, and bytes in flight never exceed the greater
+        /// of the congestion window and this floor.</para>
+        /// <para>The floor stays inactive until at least one RTT sample is recorded and turns off automatically
+        /// whenever ACK-delay-adjusted smoothed RTT exceeds the baseline minimum by more than the greater of
+        /// one quarter of the baseline minimum or 5 ms. A datagram queued behind held stream data still waits,
+        /// and a bottleneck queue that already stood during the very first RTT sample cannot be distinguished
+        /// from the baseline.</para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">This property is being set, and the options are locked.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// A non-null value is less than 1200 or greater than 65536.
+        /// </exception>
+        public int? DatagramCongestionFloor
+        {
+            get => _datagramCongestionFloor;
+            set
+            {
+                EnsureConfigurationNotLocked();
+
+                if (
+                    value is { } floor
+                    && (floor < MinimumDatagramCongestionFloor || floor > MaximumDatagramCongestionFloor)
+                )
+                    throw new ArgumentOutOfRangeException(nameof(value));
+
+                _datagramCongestionFloor = value;
             }
         }
 

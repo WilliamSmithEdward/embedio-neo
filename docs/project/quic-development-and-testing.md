@@ -5009,3 +5009,95 @@ client's `:authority` carries a translated public port behind NAT or port forwar
 - Hosted cross-platform CI (Linux, Windows, macOS desktop test matrix, Static analysis,
   WebTransport interop, Portable QUIC TLS, Security, Malware scan, Fuzz, Coverage-guided
   fuzzing, and AFL++ parser campaign) validates the exact PR head on push.
+
+## WebTransport opt-in datagram congestion floor and RTT queueing gate
+
+Issue #646 (following problem report, path simulation, measurements, and original design from
+Christian Becker, `@ilogixxDE`, in #642) adds an opt-in bytes-in-flight floor for outbound
+WebTransport `DATAGRAM` frames while RTT measurements indicate no growing bottleneck queue.
+
+### Change
+
+- `WebTransportOptions.DatagramCongestionFloor` (`int?`, default `null`) accepts values from
+  `1200` to `65536` bytes inclusive, throwing `ArgumentOutOfRangeException` outside that range
+  and `InvalidOperationException` after server creation locks the options.
+- `Http3Listener` forwards `WebTransport?.DatagramCongestionFloor` through
+  `Http3ListenerBinding.Bind` (preserving existing overloads) into `EmbedIOQuicListenerBinding`,
+  which re-validates the range before binding a UDP socket and supplies
+  `QuicConnectionLimits.DatagramCongestionFloor` (`int`, `0` when `null`).
+  `QuicConnectionLimits.Validate()` throws `ArgumentOutOfRangeException` for negative values.
+- `Delivery.Datagram` (`bool`) marks unreliable 1-RTT application frames (`!reliable`) distinctly
+  from reliable stream and control frames.
+- `Recovery.QueueingDelayLow` compares consistent ACK-delay-adjusted RTT measurements
+  (`_adjustedSmoothedRtt - _adjustedMinimumRtt <= max(_adjustedMinimumRtt / 4, 5 ms)`) without
+  altering RFC 9002's existing `_minimumRtt`, `_smoothedRtt`, `_latestRtt`, or `_variation`. It
+  returns `false` until at least one RTT sample exists (and resets to `false` on `ChangePath`).
+  Comparing consistent ACK-delay-adjusted units resolves the #642 review finding where comparing a
+  raw minimum RTT that included delayed-ACK time against an ACK-delay-adjusted smoothed RTT could
+  hide real network queueing delay.
+- In both `QuicConnection.Drain` and `QuicConnection.Join`, an eliciting `DATAGRAM` delivery may
+  bypass `Recovery.CanSend` (congestion window and pacing) only when `delivery.Datagram` is `true`,
+  `BytesInFlight + packetSize <= DatagramCongestionFloor`, and `Recovery.QueueingDelayLow` is
+  `true`. Anti-amplification limits (`size <= allowance`) still apply unconditionally, reliable
+  stream and control frames never use the floor (including during packet coalescing), and
+  `BytesInFlight` never exceeds `max(congestionWindow, DatagramCongestionFloor)`.
+- Preserved design limitations: `Drain` still stops at the first delivery held back by the
+  congestion window (a datagram queued behind held stream data continues to wait), and a
+  bottleneck queue already standing from the very first RTT sample becomes part of the baseline
+  minimum RTT and cannot be detected as excess queueing by the RTT gate. With the default
+  (`null` / `0`), behavior is unchanged.
+
+### Validation
+
+- `DatagramCongestionFloorTests` in `test/EmbedIO.Quic/DatagramCongestionFloorTests.cs` (13
+  self-test cases) verifies default `floor = 0` keeps `BytesInFlight <= CongestionWindow`,
+  configured floor bypasses collapsed CWND up to exact floor cap (both `SharePackets` `false`
+  and `true`), shared-packet coalescing never exceeds the floor or lets reliable stream frames
+  hitchhike, reliable stream frames ignore the floor, datagrams behind held stream frames wait,
+  anti-amplification still holds unconditionally, `QueueingDelayLow` tracks pre-sample / baseline
+  / queueing / drain / 5 ms LAN floor / `ChangePath` / over-reported ACK delay / nonzero ACK
+  delay (75 ms raw baseline with 25 ms ACK delay plus 30 ms real queueing turns `false`),
+  `QuicConnectionLimits.Validate` and `QuicConnection` ctor reject negative floors before TLS,
+  and `QueueApplicationFrame` marks only unreliable frames as `Datagram`.
+- `DatagramPathSimulationTests` in `test/EmbedIO.Quic/DatagramPathSimulationTests.cs` runs
+  reproducible 5-seed (`1729`, `2718`, `3141`, `4669`, `6174`) discrete-event simulations with
+  real server `QuicConnection` instances (`SharePackets = true`, 60 ms `DatagramMaximumAge`,
+  644-byte 20 ms audio datagrams, 25 ms one-way propagation each way, delayed ACKs reporting
+  `ack_delay`, drop-tail bottleneck queue) comparing `floor = 0` against `floor = 8192`:
+  - 10 Mbit/s, 2% random loss each way: audio p95 one-way latency improved from 36.9 ms to 25.5 ms.
+  - 10 Mbit/s, 5% random loss each way: audio p95 one-way latency improved from 47.3 ms to 25.5 ms.
+  - Shared 1 Mbit/s bottleneck (32 KiB buffer, 1% random loss) with a real advancing-offset bulk
+    `ConnectionStreams` sender (`MAX_DATA` / `MAX_STREAM_DATA` flow control) measuring unique
+    delivered application bytes: bulk goodput stayed 718.9 vs. 718.9 kbit/s (100.0% of baseline;
+    audio p95 250.6 vs. 250.6 ms), resolving the #642 bulk-fairness measurement finding.
+  - Overloaded 200 kbit/s link (0% random loss, pure congestion): 16 KiB buffer drops 14.0 vs.
+    14.0 (mean backlog 11,755 vs. 11,755 B); 4 KiB shallow buffer drops 27.0 vs. 27.0 (mean
+    backlog 2,864 vs. 2,864 B), confirming the RTT gate disables the floor under congestion.
+- `EmbedIO.Quic.Development.dll self-test` passed identically on both Linux (pinned .NET SDK
+  10.0.404 container) and Windows (`Datagram-congestion-floor: 13`, 5-seed simulation passed,
+  `primitiveAssertions: 10076`), and `schannel-self-test` passed on Windows (`credentialKinds: 2`,
+  `concurrentContexts: 64`, 0 leaks).
+- NUnit regression coverage adds 13 cases (discovery floor raised from 7,667 to 7,680): 6 cases
+  in `WebTransportOptionsTest`, 6 cases in `Http3ListenerTest.BindingShutdown`, and 1 live
+  end-to-end case in `Http3ListenerTest.WebTransport` confirming `WebServer` propagates
+  `DatagramCongestionFloor` into its active `EmbedIOQuicListenerBinding`.
+- Focused Windows regressions (`FullyQualifiedName~Http3Listener|FullyQualifiedName~WebTransportOptionsTest`
+  with `EMBEDIO_REQUIRE_QUIC=1`): 250 total, 249 passed, 1 skipped (Linux-only
+  `Http3DatagramDestinationErrorsPreserveHealthyRequests`), 0 failed.
+- Multi-seed local QUIC fuzzing via `EmbedIO.Fuzz.dll` across seeds `1729`, `106458`, and
+  `211187`: `--fscheck` (10,000 cases/property x 14 properties x 3 seeds), `--quic-core`
+  (25,000 cases x 8 targets x 3 seeds = 75,000 cases), `--state-machines quic-recovery`
+  (5,000 cases x 3 seeds = 15,000 cases), and `--state-machines quic-lifecycle` (5,000 cases x
+  3 seeds = 15,000 cases); all passed with 0 failures.
+- Source quality (`prettycsharp==1.1.12` across all 588 `src` files), `dotnet format`
+  whitespace/style/analyzers, Release builds (`netstandard2.0` and `net10.0`, 0 warnings and
+  0 errors), and suppression guards passed locally.
+- Note on external contributor measurements: `@ilogixxDE` also reported an external Windows 11
+  Chromium + EmbedIO-Neo 2.19.1 relay test at 5% random UDP loss in #642; those measurements are
+  contributor-reported context and were not reproduced in this repository.
+
+### Left
+
+- Hosted cross-platform CI (Linux, Windows, macOS desktop test matrix, Static analysis,
+  WebTransport interop, Portable QUIC TLS, Security, Malware scan, Fuzz, Coverage-guided
+  fuzzing, and AFL++ parser campaign) validates the exact PR head on push.
