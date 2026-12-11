@@ -51,8 +51,8 @@ var server = new WebServer(options => options
 | `MaximumIncomingStreamsPerSession` | 100 | Streams the peer may open in one session in each direction before earlier ones finish, 1 to 1024. |
 | `AcceptBrowserDraft02` | `true` | Also accept the draft-02 handshake browsers use. Set `false` to accept draft-16 only. |
 | `AcceptBrowserDraft14` | `true` | Also accept the draft-14 handshake Safari uses. Set `false` to refuse draft-14. |
-| `DatagramMaximumAge` | `null` | Optional maximum time an outbound datagram may wait in the QUIC connection's send queue before it is dropped unsent (`> TimeSpan.Zero` and `<= 1 minute`, or `null` for unlimited queueing). Unreleased on `main`; not in published 2.19.1. |
-| `DatagramCongestionFloor` | `null` | Opt-in bytes-in-flight floor (1200 to 65536 bytes, or `null` for standard RFC 9221 congestion control) letting low-rate real-time datagrams keep sending when random loss collapses the congestion window while RTT shows no growing bottleneck queue. Unreleased on `main`; not in published 2.19.1. |
+| `DatagramMaximumAge` | `null` | Optional maximum time an outbound datagram may wait in the QUIC connection's send queue before it is dropped unsent (`> TimeSpan.Zero` and `<= 1 minute`, or `null` for unlimited queueing). Added in 2.20.0. |
+| `DatagramCongestionFloor` | `null` | Opt-in bytes-in-flight floor (1200 to 65536 bytes, or `null` for standard RFC 9221 congestion control) letting low-rate real-time datagrams keep sending when random loss collapses the congestion window while RTT shows no growing bottleneck queue. Added in 2.20.0. |
 
 The settings are locked when the server is created. A server without
 `WithWebTransport` advertises nothing and serves the same requests as before.
@@ -246,8 +246,8 @@ outcome: `Queued`, `Unavailable`, `TooLarge`, `QueueFull` or `Closed`.
 is neither reliable nor ordered.
 
 For latency-sensitive streams such as real-time audio or video frames, set
-`WebTransportOptions.DatagramMaximumAge` (unreleased on `main`; unavailable in
-published 2.19.1) to a positive duration up to one minute. When set, each outbound
+`WebTransportOptions.DatagramMaximumAge` (added in 2.20.0) to a positive
+duration up to one minute. When set, each outbound
 QUIC `DATAGRAM` frame receives an expiry deadline when it enters the connection's
 send queue; if packet loss or congestion delays transmission until that deadline
 is reached or passed, the queued datagram is dropped unsent rather than adding
@@ -261,7 +261,7 @@ On paths with random packet loss (such as Wi-Fi or mobile links), QUIC NewReno
 halves the congestion window on every loss event down to its two-packet minimum
 even without a bottleneck queue, which can stall low-rate real-time datagram
 flows behind a collapsed window. `WebTransportOptions.DatagramCongestionFloor`
-(unreleased on `main`; unavailable in published 2.19.1) accepts an opt-in
+(added in 2.20.0) accepts an opt-in
 bytes-in-flight floor from `1200` to `65536` bytes (`null` by default). Enabling
 a floor departs from [RFC 9221 section 5.4](https://www.rfc-editor.org/rfc/rfc9221.html#section-5.4)
 (which subjects `DATAGRAM` frames to standard congestion control); use it only

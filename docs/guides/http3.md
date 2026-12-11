@@ -213,7 +213,7 @@ the receiving endpoint, authority and path: every prefix must match the receivin
 UDP socket's local port and the request path. Wildcard prefixes (`*` and `+`)
 accept any `:authority` host and port arriving on that listening port, including a
 public translated port or omitted default port 443 behind NAT or port forwarding,
-matching the TCP listener's wildcard behavior (unreleased on `main`; packages
+matching the TCP listener's wildcard behavior (2.20.0 and later; packages
 through 2.19.1 require `:authority`'s port to match the listening port even for
 wildcard prefixes). Named prefixes continue to require both the host
 (case-insensitive) and port to match `:authority`, returning 404 when either
