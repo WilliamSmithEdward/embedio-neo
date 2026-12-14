@@ -1,5 +1,5 @@
-# mcr.microsoft.com/dotnet/sdk:10.0.404-noble (runtime 10.0.15, Ubuntu 24.04).
-FROM mcr.microsoft.com/dotnet/sdk@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb
+# mcr.microsoft.com/dotnet/sdk:10.0.405-noble (runtime 10.0.16, Ubuntu 24.04).
+FROM mcr.microsoft.com/dotnet/sdk@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd
 RUN apt-get update && apt-get install --yes --no-install-recommends build-essential curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN curl --fail --location --retry 3 https://github.com/AFLplusplus/AFLplusplus/archive/dbaf11913c1b2702dee5b4d3dcfffd52f1defe50.tar.gz -o /tmp/afl.tar.gz \
