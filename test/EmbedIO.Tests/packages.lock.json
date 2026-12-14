@@ -291,7 +291,7 @@
         "type": "Project",
         "dependencies": {
           "EmbedIO-Neo": "[2.20.0, )",
-          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
+          "Microsoft.Bcl.Cryptography": "[11.0.0, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )"
         }
       },
@@ -315,9 +315,9 @@
       },
       "Microsoft.Bcl.Cryptography": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "ORy81TXv7dmqfiY1jTVHrloBCglead8XNuwuTIAHm3LkoBcI51e2b2NpWB0sIcH2pJTsFuO+lTc6gW6++L/1Fw=="
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "CentralTransitive",
