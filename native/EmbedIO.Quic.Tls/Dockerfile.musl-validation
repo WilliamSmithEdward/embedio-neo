@@ -1,7 +1,7 @@
 # Native hardware is required; the workflow does not use architecture emulation.
 # The -aot image carries the C toolchain that the package consumer's Native AOT publish links with.
-# mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24-aot (runtime 10.0.15, Alpine 3.24).
-FROM mcr.microsoft.com/dotnet/sdk@sha256:85991a5d9f61414223b52fa0e343fd4418acd2d71fe00b99253cf974b8a2e117
+# mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24-aot (runtime 10.0.16, Alpine 3.24).
+FROM mcr.microsoft.com/dotnet/sdk@sha256:e4be83b20d621e67254c8f1f196565b9e1a00d4a5c40f5134261c9026d7f2901
 RUN apk add --no-cache python3=3.14.11-r0 py3-pip=26.1.2-r1
 COPY requirements.txt /tmp/quic-validation-requirements.txt
 RUN python3 -m venv /opt/quic-validation && /opt/quic-validation/bin/python -m pip --isolated install --require-hashes --only-binary=:all: -r /tmp/quic-validation-requirements.txt

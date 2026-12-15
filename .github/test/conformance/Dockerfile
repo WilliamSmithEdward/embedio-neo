@@ -13,8 +13,8 @@ RUN git clone --quiet https://github.com/summerwind/h2spec.git /src \
  && test "$(git -C /src rev-parse HEAD)" = "$H2SPEC_COMMIT" \
  && cd /src && CGO_ENABLED=0 GOFLAGS=-mod=readonly go build -trimpath -o /h2spec ./cmd/h2spec
 
-# mcr.microsoft.com/dotnet/sdk:10.0.404 (runtime 10.0.15, Ubuntu 24.04).
-FROM mcr.microsoft.com/dotnet/sdk@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb
+# mcr.microsoft.com/dotnet/sdk:10.0.405 (runtime 10.0.16, Ubuntu 24.04).
+FROM mcr.microsoft.com/dotnet/sdk@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends python3 python3-venv \
  && rm -rf /var/lib/apt/lists/*
