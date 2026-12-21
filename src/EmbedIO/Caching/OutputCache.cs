@@ -22,9 +22,9 @@ namespace EmbedIO.Caching
             Justification = "The shared implementation targets netstandard2.0, which has no System.Threading.Lock."
         )]
         private readonly object _gate = new();
-        private readonly Dictionary<string, LinkedListNode<Entry>> _entries = [with(StringComparer.Ordinal)];
+        private readonly Dictionary<string, LinkedListNode<Entry>> _entries = new(StringComparer.Ordinal);
         private readonly LinkedList<Entry> _lru = new();
-        private readonly Dictionary<string, TaskCompletionSource<bool>> _fills = [with(StringComparer.Ordinal)];
+        private readonly Dictionary<string, TaskCompletionSource<bool>> _fills = new(StringComparer.Ordinal);
         private readonly int _maxEntries;
         private readonly long _maxBytes;
         private readonly int _maxResponseBytes;

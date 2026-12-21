@@ -108,7 +108,7 @@ namespace EmbedIO.Net.Internal
                         return;
                     }
 
-                    if (_linked != null) (_replaced ??= [with(2)]).Add((_linked, _serverCancellation));
+                    if (_linked != null) (_replaced ??= new(2)).Add((_linked, _serverCancellation));
 
                     _serverCancellation = value;
                     _linked = CancellationTokenSource.CreateLinkedTokenSource(value, _exchange.CancellationToken);

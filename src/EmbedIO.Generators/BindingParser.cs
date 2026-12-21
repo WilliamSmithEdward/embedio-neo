@@ -52,7 +52,7 @@ namespace EmbedIO.Generators
         private readonly WellKnownTypes _types;
         private readonly List<DiagnosticInfo> _diagnostics = [];
         private readonly List<DiagnosticInfo> _trimDiagnostics = [];
-        private readonly Dictionary<string, string> _converterFields = [with(StringComparer.Ordinal)];
+        private readonly Dictionary<string, string> _converterFields = new(StringComparer.Ordinal);
         private readonly StringBuilder _fields = new();
         private readonly StringBuilder _members = new();
 

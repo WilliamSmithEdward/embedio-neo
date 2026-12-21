@@ -14,7 +14,7 @@ namespace EmbedIO.Net.Internal.Http2
         public string Path { get; private set; } = "";
         public string? Protocol { get; private set; }
         public long? ContentLength { get; private set; }
-        public NameValueCollection Headers { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+        public NameValueCollection Headers { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         // Received regular field lines and their summed name and value lengths. Each
         // cookie field counts, although the fields are joined into one Cookie header.

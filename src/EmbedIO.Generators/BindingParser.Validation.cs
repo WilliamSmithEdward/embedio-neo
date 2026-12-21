@@ -13,7 +13,7 @@ namespace EmbedIO.Generators
             "System.DateTime", "System.DateTimeOffset", "System.TimeSpan", "System.Guid", "System.Uri",
             "System.DateOnly", "System.TimeOnly"
         ];
-        private readonly Dictionary<ITypeSymbol, string> _validationPlans = [with(SymbolEqualityComparer.Default)];
+        private readonly Dictionary<ITypeSymbol, string> _validationPlans = new(SymbolEqualityComparer.Default);
         private int _validationParameters;
         private int _validationPlanCount;
 

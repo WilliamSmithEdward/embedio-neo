@@ -29,7 +29,7 @@ shipped libraries and the command-line server:
 
 .NET 11 GA shipped with runtime 11.0.1 and SDK 11.0.101. Rolling the modern
 target framework to `net11.0` keeps EmbedIO-Neo aligned with current .NET
-security servicing, base-class-library updates, C# 15 language support, and
+security servicing, base-class-library updates, .NET 11 analyzers, and
 MAUI 11 platform workloads without multiplying package target matrices.
 
 ### Affected consumers

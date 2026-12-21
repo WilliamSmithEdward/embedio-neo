@@ -18,16 +18,11 @@ namespace EmbedIO.Problems
     public sealed class ProblemDetails
     {
         // Members RFC 9457 defines; an extension cannot take their names.
-        private static readonly HashSet<string> Reserved =
-        [
-            with(StringComparer.Ordinal),
-            "type",
-            "title",
-            "status",
-            "detail",
-            "instance"
-        ];
-        private readonly Dictionary<string, JsonNode?> _extensions = [with(StringComparer.Ordinal)];
+        private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
+        {
+            "type", "title", "status", "detail", "instance"
+        };
+        private readonly Dictionary<string, JsonNode?> _extensions = new(StringComparer.Ordinal);
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ProblemDetails"/> class.

@@ -27,19 +27,12 @@ namespace EmbedIO.Caching
         private Encoding? _sentEncoding;
         internal bool Disabled;
         internal bool CompletingText;
-        private static readonly HashSet<string> StoredHeaders =
-        [
-            with(StringComparer.OrdinalIgnoreCase),
-            "Content-Type",
-            "Content-Encoding",
-            "Content-Language",
-            "Content-Disposition",
-            "ETag",
-            "Last-Modified",
-            "Vary",
-            "Server"
-        ];
-        private readonly Dictionary<string, string?> _baseline = [with(StringComparer.OrdinalIgnoreCase)];
+        private static readonly HashSet<string> StoredHeaders = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Content-Type", "Content-Encoding", "Content-Language", "Content-Disposition", "ETag", "Last-Modified",
+            "Vary", "Server"
+        };
+        private readonly Dictionary<string, string?> _baseline = new(StringComparer.OrdinalIgnoreCase);
 
         protected OutputCacheCapture(IHttpContext context, int limit)
         {

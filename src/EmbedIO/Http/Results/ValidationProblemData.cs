@@ -16,7 +16,7 @@ namespace EmbedIO
         internal const int MaxMessageLength = 4096;
         private const int MaxTextBytes = 65536;
         private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
-        private readonly Dictionary<string, List<string>> _errors = [with(StringComparer.Ordinal)];
+        private readonly Dictionary<string, List<string>> _errors = new(StringComparer.Ordinal);
         private int _messages;
         private int _bytes;
 

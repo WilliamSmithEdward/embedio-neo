@@ -39,7 +39,7 @@ namespace EmbedIO.Quic
             // Each extra range requires at least a gap and a range varint. A
             // received packet cannot contain more than one datagram's bytes.
             var ranges = reader.Length(Math.Min(reader.Remaining / 2, ushort.MaxValue / 2));
-            List<(ulong Low, ulong High)> acknowledged = [with(ranges + 1)];
+            List<(ulong Low, ulong High)> acknowledged = new(ranges + 1);
             var range = reader.Integer();
 
             if (range > largest) throw new InvalidDataException("Invalid ACK range.");

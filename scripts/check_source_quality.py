@@ -58,7 +58,7 @@ def check_pretty(report: Path) -> bool:
         source = path.read_text(encoding="utf-8")
         settings = settings_for(path)
         try:
-            formatted = prettycsharp.format_source(source.lstrip("\ufeff"), settings, lang_version=15.0)
+            formatted = prettycsharp.format_source(source.lstrip("\ufeff"), settings, lang_version=14.0)
         except Exception as error:
             raise RuntimeError(f"{relative}: prettyCSharp failed: {error}") from error
         expected = expected_format(relative, formatted).replace("\r\n", "\n")

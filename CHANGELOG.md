@@ -15,15 +15,16 @@
 
 ### Changed
 
-- Moved `<LangVersion>` to `15.0` and `<AnalysisLevel>` to `11.0` in
-  `Directory.Build.props` while retaining `Microsoft.CodeAnalysis.CSharp 4.8.0`
-  in `EmbedIO.Generators` for broad consumer SDK compatibility.
+- Moved `<AnalysisLevel>` to `11.0` in `Directory.Build.props` while keeping
+  `<LangVersion>` at `14.0` (until CodeQL's C# extractor supports C# 15 syntax)
+  and retaining `Microsoft.CodeAnalysis.CSharp 4.8.0` in `EmbedIO.Generators`
+  for broad consumer SDK compatibility.
 - Updated `Microsoft.Bcl.Cryptography` from `10.0.16` to `11.0.1` and
   `NUnit.Analyzers` from `4.15.0` to `4.16.0` in `Directory.Packages.props`.
-- Resolved .NET 11 and C# 15 analyzer diagnostics across source and tests
-  (`CA1307`, `CA1830`, `IDE0028` collection expression arguments, and
-  `NET10_0_OR_GREATER` conditional guards), and replaced the `Json.cs`
-  `CA2263` compatibility suppression with `JsonSerializerOptions.GetTypeInfo<T>()`.
+- Resolved .NET 11 analyzer diagnostics across source and tests (`CA1307`,
+  `CA1830`, and `NET10_0_OR_GREATER` conditional guards), and replaced the
+  `Json.cs` `CA2263` compatibility suppression with
+  `JsonSerializerOptions.GetTypeInfo<T>()`.
 
 ### Maintenance
 

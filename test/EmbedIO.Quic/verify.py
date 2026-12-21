@@ -42,8 +42,8 @@ class DatagramRelay(asyncio.DatagramProtocol):
     def __init__(self, server, mode="tamper"):
         self.server = server
         self.mode = mode
-        self.server_initial = 0
-        self.client_initial = 0
+        self.server_initial_flight_done = False
+        self.last_server_initial = None
         self.server_short = 0
         self.client_short = 0
         self.dropped = 0
@@ -59,16 +59,22 @@ class DatagramRelay(asyncio.DatagramProtocol):
         if address == self.server:
             long_header = bool(data and data[0] & 0x80)
             packet_type = (data[0] >> 4) & 3 if long_header else -1
-            if packet_type == 0:
-                self.server_initial += 1
+            if packet_type == 2:
+                self.server_initial_flight_done = True
+            if packet_type == 0 and not self.server_initial_flight_done:
+                now = asyncio.get_running_loop().time()
+                if self.last_server_initial is not None and now - self.last_server_initial >= 0.15:
+                    self.server_initial_flight_done = True
+                self.last_server_initial = now
             if not long_header:
                 self.server_short += 1
-            # Select response-sized encrypted packets; ordinal counts can select only ACKs.
-            # Each client Initial triggers a server Initial ACK before the server's CRYPTO Initial.
-            drop = (self.mode == "loss-initial" and self.server_initial == self.client_initial + 1 and packet_type == 0
-                    or self.mode == "loss-handshake" and packet_type == 2
-                    or self.mode == "loss-stream" and len(data) > 512 and not long_header)
-            if drop and self.dropped < (3 if self.mode == "loss-stream" else 1):
+            # Drop the server's first Initial flight (every Initial packet before
+            # the first Handshake packet or a PTO gap) so fragmented ClientHellos
+            # and client Initial PTO retransmissions cannot skip CRYPTO Initials.
+            drop = (self.mode == "loss-initial" and packet_type == 0 and not self.server_initial_flight_done
+                    or self.mode == "loss-handshake" and packet_type == 2 and self.dropped < 1
+                    or self.mode == "loss-stream" and len(data) > 512 and not long_header and self.dropped < 3)
+            if drop:
                 self.dropped += 1
                 return
             if self.client is not None:
@@ -82,8 +88,6 @@ class DatagramRelay(asyncio.DatagramProtocol):
             self.client = address
         if address != self.client:
             return
-        if data and (data[0] & 0x80) and ((data[0] >> 4) & 3) == 0:
-            self.client_initial += 1
         if data and not data[0] & 0x80:
             self.client_short += 1
             if self.mode == "loss-ack" and self.client_short == 2:

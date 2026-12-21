@@ -13,7 +13,8 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <LangVersion>15.0</LangVersion>
+    <!-- Kept at 14.0 until CodeQL's C# extractor supports C# 15 collection expression arguments. -->
+    <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>11.0</AnalysisLevel>

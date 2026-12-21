@@ -201,7 +201,7 @@ namespace EmbedIO.Net.Internal
         {
             if (!Owners.TryGetValue(owner, out var leases))
             {
-                leases = [with(StringComparer.Ordinal)];
+                leases = new Dictionary<string, Lease>(StringComparer.Ordinal);
                 Owners.Add(owner, leases);
             }
 
