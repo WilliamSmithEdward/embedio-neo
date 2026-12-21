@@ -46,6 +46,27 @@ class ConsumerTests(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         module.verify_transitive_runtime(lock, "2.16.0")
 
+    def test_expected_runtime_inventory_defaults_and_subsets(self):
+        rids, complete = module.expected_runtime_inventory("linux-x64")
+        self.assertEqual(rids, sorted(module.RIDS))
+        self.assertTrue(complete)
+
+        ci_rids = ["linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-arm64"]
+        rids, complete = module.expected_runtime_inventory("osx-arm64", expected_rids=ci_rids)
+        self.assertEqual(rids, sorted(ci_rids))
+        self.assertFalse(complete)
+
+        rids, complete = module.expected_runtime_inventory("linux-x64", preview=True)
+        self.assertEqual(rids, ["linux-x64"])
+        self.assertFalse(complete)
+
+        with self.assertRaises(RuntimeError):
+            module.expected_runtime_inventory("osx-x64", expected_rids=ci_rids)
+        with self.assertRaises(RuntimeError):
+            module.expected_runtime_inventory("linux-x64", preview=True, expected_rids=ci_rids)
+        with self.assertRaises(RuntimeError):
+            module.expected_runtime_inventory("linux-x64", expected_rids=["linux-x64", "linux-x64"])
+
 
 if __name__ == "__main__":
     unittest.main()

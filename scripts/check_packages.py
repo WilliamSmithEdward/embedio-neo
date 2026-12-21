@@ -15,7 +15,7 @@ def relative_links(markdown):
     return [target for target in targets if not re.match(r"(?:https?:|mailto:|#)", target, re.IGNORECASE)]
 
 
-def main(directory, native_staging=None):
+def main(directory, native_staging=None, native_rids=None):
     packages = list(Path(directory).glob("*.nupkg"))
     expected_count = 7 if native_staging is not None else 6
     if len(packages) != expected_count:
@@ -47,7 +47,8 @@ def main(directory, native_staging=None):
                 from defusedxml import ElementTree as ET
                 version = ET.parse(root / "Directory.Build.props", forbid_dtd=True,
                                    forbid_entities=True, forbid_external=True).findtext(".//Version")
-                verify_package(package, Path(native_staging), list(RIDS), version)
+                expected_rids = list(native_rids) if native_rids else list(RIDS)
+                verify_package(package, Path(native_staging), expected_rids, version)
                 identities.add("EmbedIO-Neo.Quic.Native")
                 print(f"Verified {package.name}")
                 continue
@@ -76,5 +77,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory")
     parser.add_argument("--native-staging", type=Path)
+    parser.add_argument("--native-rids", nargs="+", help="Explicit expected native runtime IDs (defaults to all six RIDs)")
     args = parser.parse_args()
-    main(args.directory, args.native_staging)
+    main(args.directory, args.native_staging, args.native_rids)

@@ -46,9 +46,24 @@ def verify_transitive_runtime(lock, version):
                 "Native runtime must resolve transitively from the exact core package")
 
 
+def expected_runtime_inventory(rid, *, preview=False, expected_rids=None):
+    if preview:
+        require(not expected_rids, "--expected-rids cannot be combined with --preview")
+        return [rid], False
+    selected = sorted(expected_rids) if expected_rids else sorted(RIDS)
+    require(len(selected) == len(set(selected)) and set(selected) <= set(RIDS),
+            "Invalid expected runtime inventory")
+    require(rid in selected, f"Target RID {rid} is absent from expected runtime inventory {selected}")
+    return selected, set(selected) == set(RIDS)
+
+
 def validate(args):
+    require(not (args.consumers_only and args.suites_only),
+            "--consumers-only and --suites-only are mutually exclusive")
     require((args.rid == "osx-x64") == bool(args.peer_wheel_directory),
             "Intel macOS requires its exact-source pinned test wheel; other RIDs use the published wheel lock")
+    expected_rids, expect_complete = expected_runtime_inventory(
+        args.rid, preview=args.preview, expected_rids=args.expected_rids)
     architecture = {"x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine().lower())
     musl = any(Path("/lib").glob("ld-musl-*.so.1"))
     actual = ("osx-" if sys.platform == "darwin" else "linux-musl-" if musl else "linux-") + str(architecture)
@@ -69,12 +84,14 @@ def validate(args):
             subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
     require(receipt["sourceCommit"] == head and receipt["packages"] == package_hashes and receipt["previewOnly"] == args.preview,
             "Package artifact differs from the workflow source or hashes")
+    if "rids" in receipt:
+        require(receipt["rids"] == expected_rids, "Package feed runtime inventory differs from expected RIDs")
     library = "libembedio_quic_tls.dylib" if args.rid.startswith("osx-") else "libembedio_quic_tls.so"
     with zipfile.ZipFile(native_package) as bundle:
         manifest = json.loads(bundle.read("runtime-assets.json"))
-        require(manifest["rids"] == ([args.rid] if args.preview else sorted(RIDS)) and
-                manifest["completeDistribution"] == (not args.preview),
-                "Consumer runtime inventory differs; incomplete packages require explicit --preview")
+        require(manifest["rids"] == expected_rids and
+                manifest["completeDistribution"] == expect_complete,
+                "Consumer runtime inventory differs; incomplete packages require explicit --preview or --expected-rids")
         native_bytes = bundle.read(f"runtimes/{args.rid}/native/{library}")
         native_receipt = bundle.read(f"provenance/{args.rid}/build-receipt.json")
     peer_wheel = None
@@ -125,38 +142,39 @@ def validate(args):
                  "assert cryptography.__version__ == '50.0.2'; "
                  "assert backend.openssl_version_text().startswith('OpenSSL 3.5.9 '); "
                  "print(cryptography.__version__, backend.openssl_version_text())"], "peer-source-wheel-backend", environment)
-        consumer = str(ROOT / "test/EmbedIO.Quic.PackageConsumer/EmbedIO.Quic.PackageConsumer.csproj")
-        for profile in ("portable", "rid", "aot"):
-            target = args.output / profile
-            lock = str(args.output / (profile + ".lock.json"))
-            properties = ["-p:NuGetLockFilePath=" + lock]
-            if profile != "portable":
-                properties += ["-r", args.rid]
-            if profile == "aot":
-                properties += ["-p:PublishAot=true"]
-            run([args.dotnet, "restore", consumer, "--configfile", str(config), "--use-lock-file", *properties],
-                profile + "-restore", environment)
-            verify_transitive_runtime(Path(lock), version)
-            run([args.dotnet, "publish", consumer, "--no-restore", "-c", "Release", "-o", str(target), *properties],
-                profile + "-publish", environment)
-            native_path = target / library if profile != "portable" else target / "runtimes" / args.rid / "native" / library
-            require(native_path.read_bytes() == native_bytes, "NuGet-selected native bytes differ: " + profile)
-            entry = target / ("EmbedIO.Quic.Development" if profile == "aot" else "EmbedIO.Quic.Development.dll")
-            for cipher in CIPHERS:
-                name = profile + "-" + cipher
+        if not args.suites_only:
+            consumer = str(ROOT / "test/EmbedIO.Quic.PackageConsumer/EmbedIO.Quic.PackageConsumer.csproj")
+            for profile in ("portable", "rid", "aot"):
+                target = args.output / profile
+                lock = str(args.output / (profile + ".lock.json"))
+                properties = ["-p:NuGetLockFilePath=" + lock]
+                if profile != "portable":
+                    properties += ["-r", args.rid]
+                if profile == "aot":
+                    properties += ["-p:PublishAot=true"]
+                run([args.dotnet, "restore", consumer, "--configfile", str(config), "--use-lock-file", *properties],
+                    profile + "-restore", environment)
+                verify_transitive_runtime(Path(lock), version)
+                run([args.dotnet, "publish", consumer, "--no-restore", "-c", "Release", "-o", str(target), *properties],
+                    profile + "-publish", environment)
+                native_path = target / library if profile != "portable" else target / "runtimes" / args.rid / "native" / library
+                require(native_path.read_bytes() == native_bytes, "NuGet-selected native bytes differ: " + profile)
+                entry = target / ("EmbedIO.Quic.Development" if profile == "aot" else "EmbedIO.Quic.Development.dll")
+                for cipher in CIPHERS:
+                    name = profile + "-" + cipher
+                    command = [peer, str(ROOT / "test/EmbedIO.Quic.PackageConsumer/verify.py"), "--entry", str(entry),
+                               "--cipher", cipher, "--output", str(args.output / name)]
+                    if profile == "aot":
+                        command += ["--native"]
+                    run(command, name, environment, 60)
+                missing = args.output / (profile + "-missing-runtime")
+                shutil.copytree(target, missing, ignore=shutil.ignore_patterns(library))
+                entry = missing / ("EmbedIO.Quic.Development" if profile == "aot" else "EmbedIO.Quic.Development.dll")
                 command = [peer, str(ROOT / "test/EmbedIO.Quic.PackageConsumer/verify.py"), "--entry", str(entry),
-                           "--cipher", cipher, "--output", str(args.output / name)]
+                           "--cipher", CIPHERS[0], "--missing-tls", "--output", str(args.output / (profile + "-missing-tls"))]
                 if profile == "aot":
                     command += ["--native"]
-                run(command, name, environment, 60)
-            missing = args.output / (profile + "-missing-runtime")
-            shutil.copytree(target, missing, ignore=shutil.ignore_patterns(library))
-            entry = missing / ("EmbedIO.Quic.Development" if profile == "aot" else "EmbedIO.Quic.Development.dll")
-            command = [peer, str(ROOT / "test/EmbedIO.Quic.PackageConsumer/verify.py"), "--entry", str(entry),
-                       "--cipher", CIPHERS[0], "--missing-tls", "--output", str(args.output / (profile + "-missing-tls"))]
-            if profile == "aot":
-                command += ["--native"]
-            run(command, profile + "-missing-tls", environment, 30)
+                run(command, profile + "-missing-tls", environment, 30)
         if not args.consumers_only:
             host_project = str(ROOT / "test/EmbedIO.Quic/EmbedIO.Quic.csproj")
             host = args.output / "development-host"
@@ -196,11 +214,14 @@ def validate(args):
                 run([peer, str(ROOT / "test/EmbedIO.Quic/verify_server_chain.py"), *common,
                      "--output", str(args.output / "server-chains")], "server-chains",
                     {**environment, "EMBEDIO_QUIC_DISPOSABLE_CERTIFICATE_STORE": "1"})
-    result = {"passed": True, "previewOnly": args.preview, "rid": args.rid, "sourceCommit": head, "sdk": sdk, "packages": package_hashes,
+    result = {"passed": True, "previewOnly": args.preview, "rid": args.rid, "expectedRids": expected_rids,
+              "sourceCommit": head, "sdk": sdk, "packages": package_hashes,
               "nativeSha256": hashlib.sha256(native_bytes).hexdigest(), "steps": steps, "peerSourceWheel": peer_wheel,
-              "consumersOnly": args.consumers_only,
+              "consumersOnly": args.consumers_only, "suitesOnly": args.suites_only,
               "scope": ("Actual-RID package-only portable/RID/AOT consumers, generated controllers/auth/limits/abort. "
                         "The development host suites did not run." if args.consumers_only else
+                        "Actual-RID package-backed development host full wire/cipher/SNI/publication/session-ticket/policy/mutation/issuer suites. "
+                        "The portable/RID/AOT consumer builds ran in a sibling job." if args.suites_only else
                         "Actual-RID package-only portable/RID/AOT consumers, generated controllers/auth/limits/abort, full wire/cipher/SNI/publication/session-ticket/policy/mutation/issuer suites. Not oldest-OS, browser, vendor-instrumented or endurance acceptance.")}
     (args.output / "receipt.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({"passed": True, "rid": args.rid, "steps": len(steps)}), flush=True)
@@ -215,12 +236,19 @@ if __name__ == "__main__":
     parser.add_argument("--peer-wheel-directory", type=Path, help="Exact-source Intel macOS test peer wheel artifact")
     parser.add_argument("--preview-source-commit", help="Source commit of an archived local preview; requires --preview")
     parser.add_argument("--preview", action="store_true", help="Local single-RID development package; never distribution acceptance")
-    parser.add_argument("--consumers-only", action="store_true",
-                        help="Build and exercise the package consumers only, without the development host suites")
+    parser.add_argument("--expected-rids", choices=RIDS, nargs="+",
+                        help="Explicit expected runtime inventory for CI subsets; defaults to all six RIDs")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--consumers-only", action="store_true",
+                            help="Build and exercise the package consumers only, without the development host suites")
+    mode_group.add_argument("--suites-only", action="store_true",
+                            help="Run the package-backed development host protocol suites only, without rebuilding consumers")
     parser.add_argument("--peer-directory", type=Path, help="Create the independent peer's environment here and keep it")
     args = parser.parse_args()
     if args.preview_source_commit and not args.preview:
         parser.error("--preview-source-commit requires --preview")
+    if args.expected_rids and args.preview:
+        parser.error("--expected-rids cannot be combined with --preview")
     args.feed, args.output = args.feed.resolve(), args.output.resolve()
     if args.peer_wheel_directory:
         args.peer_wheel_directory = args.peer_wheel_directory.resolve()
