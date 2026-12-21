@@ -42,7 +42,26 @@ def write_entitlements(path, keys):
     path.write_bytes(plistlib.dumps({key: True for key in keys}))
 
 
+def strip_signature(path, log):
+    """Remove an existing Mach-O signature so re-signing does not choke on skewed upstream timestamps."""
+    if not path.is_file():
+        return
+    result = subprocess.run(["codesign", "--remove-signature", str(path)],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+    if result.returncode == 0:
+        if result.stdout:
+            with log.open("ab") as stream:
+                stream.write(result.stdout.encode("utf-8", errors="replace"))
+        return
+    if "not signed at all" in result.stdout:
+        return
+    with log.open("ab") as stream:
+        stream.write(result.stdout.encode("utf-8", errors="replace"))
+    raise subprocess.CalledProcessError(result.returncode, result.args, output=result.stdout)
+
+
 def sign(path, identity, log, entitlements=None):
+    strip_signature(path, log)
     command = ["codesign", "--force", "--sign", identity, "--timestamp=none"]
     if entitlements is not None:
         command += ["--options", "runtime", "--entitlements", str(entitlements)]
@@ -171,38 +190,40 @@ def validate(args):
         return entry, record
 
     signatures = {}
-    # Native AOT, as an .app bundle.
-    aot_keys = [LIBRARY_VALIDATION] if adhoc else []
-    aot = args.consumers / "aot" / ENTRY
-    require((aot.parent / LIBRARY).read_bytes() == native_bytes, "The AOT consumer does not carry the package native asset")
-    entry, signatures["aot-app"] = signed(aot, {ENTRY, LIBRARY}, "aot-app", aot_keys, "app")
-    verify(entry, "aot-app")
-    entry, signatures["aot-app-missing-runtime"] = signed(aot, {ENTRY}, "aot-app-missing-runtime", aot_keys, "app")
-    verify(entry, "aot-app-missing-tls", missing=True)
-    if adhoc:
-        entry, signatures["aot-app-library-validation"] = signed(aot, {ENTRY, LIBRARY}, "aot-app-library-validation", [], "app")
-        verify(entry, "aot-app-library-validation", expect_failure="different Team IDs")
+    try:
+        # Native AOT, as an .app bundle.
+        aot_keys = [LIBRARY_VALIDATION] if adhoc else []
+        aot = args.consumers / "aot" / ENTRY
+        require((aot.parent / LIBRARY).read_bytes() == native_bytes, "The AOT consumer does not carry the package native asset")
+        entry, signatures["aot-app"] = signed(aot, {ENTRY, LIBRARY}, "aot-app", aot_keys, "app")
+        verify(entry, "aot-app")
+        entry, signatures["aot-app-missing-runtime"] = signed(aot, {ENTRY}, "aot-app-missing-runtime", aot_keys, "app")
+        verify(entry, "aot-app-missing-tls", missing=True)
+        if adhoc:
+            entry, signatures["aot-app-library-validation"] = signed(aot, {ENTRY, LIBRARY}, "aot-app-library-validation", [], "app")
+            verify(entry, "aot-app-library-validation", expect_failure="different Team IDs")
 
-    # Self-contained JIT, as a flat directory.
-    consumer = str(ROOT / "test/EmbedIO.Quic.PackageConsumer/EmbedIO.Quic.PackageConsumer.csproj")
-    lock = args.output / "self-contained.lock.json"
-    properties = ["-r", args.rid, "--self-contained", "true", "-p:NuGetLockFilePath=" + str(lock)]
-    run([args.dotnet, "restore", consumer, "--configfile", str(args.consumers / "nuget.config"), "--use-lock-file",
-         "-r", args.rid, "-p:SelfContained=true", "-p:NuGetLockFilePath=" + str(lock)], "self-contained-restore")
-    verify_transitive_runtime(lock, version)
-    published = args.output / "self-contained"
-    run([args.dotnet, "publish", consumer, "--no-restore", "-c", "Release", "-o", str(published), *properties],
-        "self-contained-publish")
-    require((published / LIBRARY).read_bytes() == native_bytes, "The self-contained publish did not select the package native asset")
-    jit_keys = [JIT] + ([LIBRARY_VALIDATION] if adhoc else [])
-    entry, signatures["jit"] = signed(published / ENTRY, {ENTRY, LIBRARY}, "jit", jit_keys, "directory")
-    verify(entry, "jit")
-    entry, signatures["jit-missing-runtime"] = signed(published / ENTRY, {ENTRY}, "jit-missing-runtime", jit_keys, "directory")
-    verify(entry, "jit-missing-tls", missing=True)
-    if adhoc:
-        entry, signatures["jit-library-validation"] = signed(published / ENTRY, {ENTRY, LIBRARY}, "jit-library-validation", [JIT], "directory")
-        verify(entry, "jit-library-validation", expect_failure="different Team IDs")
-    shutil.rmtree(args.output / "nuget", ignore_errors=True)
+        # Self-contained JIT, as a flat directory.
+        consumer = str(ROOT / "test/EmbedIO.Quic.PackageConsumer/EmbedIO.Quic.PackageConsumer.csproj")
+        lock = args.output / "self-contained.lock.json"
+        properties = ["-r", args.rid, "--self-contained", "true", "-p:NuGetLockFilePath=" + str(lock)]
+        run([args.dotnet, "restore", consumer, "--configfile", str(args.consumers / "nuget.config"), "--use-lock-file",
+             "-r", args.rid, "-p:SelfContained=true", "-p:NuGetLockFilePath=" + str(lock)], "self-contained-restore")
+        verify_transitive_runtime(lock, version)
+        published = args.output / "self-contained"
+        run([args.dotnet, "publish", consumer, "--no-restore", "-c", "Release", "-o", str(published), *properties],
+            "self-contained-publish")
+        require((published / LIBRARY).read_bytes() == native_bytes, "The self-contained publish did not select the package native asset")
+        jit_keys = [JIT] + ([LIBRARY_VALIDATION] if adhoc else [])
+        entry, signatures["jit"] = signed(published / ENTRY, {ENTRY, LIBRARY}, "jit", jit_keys, "directory")
+        verify(entry, "jit")
+        entry, signatures["jit-missing-runtime"] = signed(published / ENTRY, {ENTRY}, "jit-missing-runtime", jit_keys, "directory")
+        verify(entry, "jit-missing-tls", missing=True)
+        if adhoc:
+            entry, signatures["jit-library-validation"] = signed(published / ENTRY, {ENTRY, LIBRARY}, "jit-library-validation", [JIT], "directory")
+            verify(entry, "jit-library-validation", expect_failure="different Team IDs")
+    finally:
+        shutil.rmtree(args.output / "nuget", ignore_errors=True)
 
     sw_vers = subprocess.run(["sw_vers"], capture_output=True, text=True, check=True).stdout
     result = {"passed": True, "rid": args.rid, "identity": "ad-hoc" if adhoc else "developer-identity",
