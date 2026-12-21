@@ -4,7 +4,7 @@
     <!-- Optional JWT adapter only; core authentication has no IdentityModel dependency. -->
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <!-- Lifts Microsoft.IdentityModel.Tokens' transitive dependency above GHSA-jhxf-6qff-p2jg (CVE-2026-128145). -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="SharpFuzz" Version="2.3.0" />
     <!-- Property generation and shrinking in the nonpackable fuzz harness only. -->
     <PackageVersion Include="FsCheck" Version="3.6.0" />
