@@ -7,6 +7,10 @@ on:
         description: Reuse source-verified native TLS and Intel macOS test-peer wheel caches when inputs are unchanged
         type: boolean
         default: false
+      include-osx-x64:
+        description: Build the Intel macOS (osx-x64) runtime and peer wheel; true by default for releases
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -16,14 +20,7 @@ jobs:
     name: Native TLS build (${{ matrix.rid }})
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {os: ubuntu-24.04, rid: linux-x64, compiler: manylinux-x64}
-          - {os: ubuntu-24.04-arm, rid: linux-arm64, compiler: manylinux-arm64}
-          - {os: ubuntu-24.04, rid: linux-musl-x64, compiler: musl-x64}
-          - {os: ubuntu-24.04-arm, rid: linux-musl-arm64, compiler: musl-arm64}
-          - {os: macos-15-intel, rid: osx-x64, compiler: macos}
-          - {os: macos-26, rid: osx-arm64, compiler: macos}
+      matrix: ${{ fromJSON(inputs.include-osx-x64 != false && '{"include":[{"os":"ubuntu-24.04","rid":"linux-x64","compiler":"manylinux-x64"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","compiler":"manylinux-arm64"},{"os":"ubuntu-24.04","rid":"linux-musl-x64","compiler":"musl-x64"},{"os":"ubuntu-24.04-arm","rid":"linux-musl-arm64","compiler":"musl-arm64"},{"os":"macos-15-intel","rid":"osx-x64","compiler":"macos"},{"os":"macos-26","rid":"osx-arm64","compiler":"macos"}]}' || '{"include":[{"os":"ubuntu-24.04","rid":"linux-x64","compiler":"manylinux-x64"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","compiler":"manylinux-arm64"},{"os":"ubuntu-24.04","rid":"linux-musl-x64","compiler":"musl-x64"},{"os":"ubuntu-24.04-arm","rid":"linux-musl-arm64","compiler":"musl-arm64"},{"os":"macos-26","rid":"osx-arm64","compiler":"macos"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

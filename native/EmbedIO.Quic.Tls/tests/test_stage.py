@@ -230,12 +230,52 @@ class StageTests(unittest.TestCase):
                     if changed is None:
                         result = feed_module.seal(output, feed, "linux-x64")
                         self.assertTrue(result["previewOnly"])
+                        self.assertEqual(result["rids"], ["linux-x64"])
                         self.assertEqual(result["sourceCommit"], head)
                         self.assertTrue((feed / "packages.json").is_file())
                     else:
                         with self.assertRaises(ValueError):
                             feed_module.seal(output, feed, None if changed == "partial-default" else "linux-x64")
                         self.assertFalse((feed / "packages.json").exists())
+
+    def test_explicit_rids_subset_seals_without_marking_preview_only(self):
+        feed_spec = importlib.util.spec_from_file_location("native_feed_rids", module.ROOT / "package_feed.py")
+        feed_module = importlib.util.module_from_spec(feed_spec)
+        with patch.dict(sys.modules, {"stage": module}):
+            feed_spec.loader.exec_module(feed_module)
+        head = "0" * 40
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output, feed = root / "output", root / "feed"
+            feed.mkdir()
+            module.stage(output, [self.asset(root)], ["linux-x64"])
+            native = feed / f"EmbedIO-Neo.Quic.Native.{VERSION}.nupkg"
+            contents = self.package(output, native)
+            name = "EmbedIO-Neo.Quic.Native.nuspec"
+            contents[name] = contents[name].replace(b"</metadata>", ('<repository commit="' + head + '" /></metadata>').encode())
+            with zipfile.ZipFile(native, "w") as bundle:
+                for path, data in contents.items():
+                    bundle.writestr(path, data)
+            core = (
+                '<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata>'
+                '<id>EmbedIO-Neo</id><version>' + VERSION + '</version><repository commit="' + head + '" />'
+                '<dependencies><group targetFramework=".NETStandard2.0">'
+                '<dependency id="System.ComponentModel.Annotations" /><dependency id="System.Text.Json" />'
+                '<dependency id="System.Threading.RateLimiting" /></group><group targetFramework="net10.0">'
+                '<dependency id="System.Threading.RateLimiting" />'
+                '<dependency id="EmbedIO-Neo.Quic.Native" version="' + VERSION + '" /></group></dependencies>'
+                '</metadata></package>'
+            )
+            with zipfile.ZipFile(feed / f"EmbedIO-Neo.{VERSION}.nupkg", "w") as bundle:
+                bundle.writestr("EmbedIO-Neo.nuspec", core.encode())
+            with patch.object(feed_module.subprocess, "check_output", return_value=head + "\n"):
+                with self.assertRaises(ValueError):
+                    feed_module.seal(output, feed, preview_rid="linux-x64", rids=["linux-x64"])
+                result = feed_module.seal(output, feed, rids=["linux-x64"])
+                self.assertFalse(result["previewOnly"])
+                self.assertEqual(result["rids"], ["linux-x64"])
+                self.assertEqual(result["sourceCommit"], head)
+                self.assertTrue((feed / "packages.json").is_file())
 
 
     def test_symlink_input_is_not_followed(self):

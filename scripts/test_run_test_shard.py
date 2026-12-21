@@ -1,4 +1,4 @@
-"""Unit tests for deterministic fixture-balanced EmbedIO.Tests sharding."""
+"""Unit tests for deterministic duration-weighted EmbedIO.Tests sharding."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,12 +7,17 @@ import unittest
 
 from run_test_shard import (
     OPENAPI_CLASS_FILES,
+    FilterTerm,
+    ShardUnit,
     assign_balanced_shards,
     build_filter_expression,
+    build_shard_units,
     clean_class_key,
     expected_openapi_files,
     group_tests_by_class,
     select_classes,
+    select_shard,
+    verify_trx_counters,
     write_response_file,
 )
 
@@ -71,6 +76,46 @@ class TestRunTestShard(unittest.TestCase):
             if total == 4:
                 self.assertLessEqual(max(shard_totals) - min(shard_totals), 10)
 
+    def test_http3_listener_test_splits_into_disjoint_method_slices(self):
+        tests = [
+            make_test(
+                "EmbedIO.Tests",
+                "Http3ListenerTest",
+                "GracefulListenerDrainCanAbortUnfinishedResponses",
+                uid="EmbedIO.Tests.Http3ListenerTest.GracefulListenerDrainCanAbortUnfinishedResponses(True)",
+            ),
+            make_test(
+                "EmbedIO.Tests",
+                "Http3ListenerTest",
+                "GracefulListenerDrainCanAbortUnfinishedResponses",
+                uid="EmbedIO.Tests.Http3ListenerTest.GracefulListenerDrainCanAbortUnfinishedResponses(False)",
+            ),
+            # Prefix-colliding method names: exact '=' vs parameterized '(' must stay disjoint.
+            make_test("EmbedIO.Tests", "Http3ListenerTest", "Drain"),
+            make_test(
+                "EmbedIO.Tests",
+                "Http3ListenerTest",
+                "DrainAll",
+                uid="EmbedIO.Tests.Http3ListenerTest.DrainAll(1)",
+            ),
+            make_test("EmbedIO.Tests", "Http3ListenerTest", "Rebinds"),
+            make_test("EmbedIO.Tests", "Http3ListenerTest", "Echoes"),
+            make_test("EmbedIO.Tests", "Adler32Test", "Hashes"),
+        ]
+        grouped = group_tests_by_class(tests)
+        units = build_shard_units(grouped, total=4)
+        h3_units = [u for u in units if u.class_key == "EmbedIO.Tests.Http3ListenerTest"]
+        self.assertEqual(len(h3_units), 3)
+        self.assertEqual(sum(u.test_count for u in h3_units), 6)
+
+        all_uids = [t["uid"] for t in tests]
+        matched_by_unit = []
+        for unit in units:
+            matched = [u for u in all_uids if any(term.matches(u) for term in unit.terms)]
+            self.assertEqual(len(matched), unit.test_count)
+            matched_by_unit.extend(matched)
+        self.assertEqual(sorted(matched_by_unit), sorted(all_uids))
+
     def test_cross_matching_prefix_fails_closed(self):
         tests = [
             make_test("EmbedIO.Tests", "Alpha", "Run"),
@@ -84,9 +129,11 @@ class TestRunTestShard(unittest.TestCase):
         with self.assertRaises(ValueError):
             group_tests_by_class(tests)
 
-    def test_macos_pr_profile_selects_platform_sensitive_fixtures(self):
+    def test_macos_pr_profile_supports_single_and_sharded_selection(self):
         tests = [
-            make_test("EmbedIO.Tests", "Http3ListenerTest", "Serves"),
+            make_test("EmbedIO.Tests", "Http3ListenerTest", "ServesA"),
+            make_test("EmbedIO.Tests", "Http3ListenerTest", "ServesB"),
+            make_test("EmbedIO.Tests", "Http3ListenerTest", "ServesC"),
             make_test("EmbedIO.Tests", "WebTransportCoreTest", "Sends"),
             make_test("EmbedIO.Tests", "WebSocketModuleTest", "Echoes"),
             make_test("EmbedIO.Tests", "FileModuleTest+GetFiles", "Reads"),
@@ -95,10 +142,20 @@ class TestRunTestShard(unittest.TestCase):
         ]
         grouped = group_tests_by_class(tests)
         selected, count = select_classes(grouped, mode="macos-pr")
-        self.assertEqual(count, 5)
+        self.assertEqual(count, 7)
         self.assertNotIn("EmbedIO.Tests.Adler32Test", selected)
         self.assertIn("EmbedIO.Tests.Http3ListenerTest", selected)
         self.assertIn("EmbedIO.Tests.Issues.Issue38_MacAcceptReset", selected)
+
+        total_sharded = 0
+        seen_terms: list[FilterTerm] = []
+        for shard in (1, 2, 3):
+            units, _, shard_count = select_shard(grouped, mode="macos-pr", shard=shard, total=3)
+            total_sharded += shard_count
+            for unit in units:
+                seen_terms.extend(unit.terms)
+        self.assertEqual(total_sharded, 7)
+        self.assertEqual(len(seen_terms), len(set(seen_terms)))
 
     def test_openapi_documents_are_covered_exactly_once_across_shards(self):
         tests = [
@@ -118,11 +175,42 @@ class TestRunTestShard(unittest.TestCase):
         self.assertEqual(sorted(seen), all_expected)
         self.assertEqual(len(seen), 7)
 
+    def test_verify_trx_counters_enforces_exact_total_zero_failures_and_skip_budget(self):
+        with TemporaryDirectory() as directory:
+            trx = Path(directory) / "shard.trx"
+            trx.write_text(
+                '<TestRun><ResultSummary outcome="Completed">'
+                '<Counters total="960" executed="957" passed="957" failed="0" error="0" '
+                'timeout="0" aborted="0" inconclusive="0" notRunnable="0" notExecuted="3" />'
+                "</ResultSummary></TestRun>",
+                encoding="utf-8",
+            )
+            counters = verify_trx_counters(trx, expected_total=960, max_skipped=10)
+            self.assertEqual(counters["passed"], 957)
+
+            with self.assertRaises(RuntimeError):
+                verify_trx_counters(trx, expected_total=961, max_skipped=10)
+            with self.assertRaises(RuntimeError):
+                verify_trx_counters(trx, expected_total=960, max_skipped=2)
+
+            trx.write_text(
+                '<TestRun><ResultSummary outcome="Failed">'
+                '<Counters total="960" executed="960" passed="959" failed="1" />'
+                "</ResultSummary></TestRun>",
+                encoding="utf-8",
+            )
+            with self.assertRaises(RuntimeError):
+                verify_trx_counters(trx, expected_total=960, max_skipped=10)
+
     def test_write_response_file_contains_exact_flags(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             rsp = root / "shard.rsp"
-            expr = build_filter_expression(["EmbedIO.Tests.A", "EmbedIO.Tests.B"])
+            units = [
+                ShardUnit("A", "EmbedIO.Tests.A", (FilterTerm("~", "EmbedIO.Tests.A."),), 10, 1.0),
+                ShardUnit("B", "EmbedIO.Tests.B", (FilterTerm("=", "EmbedIO.Tests.B.One"),), 1, 0.5),
+            ]
+            expr = build_filter_expression(units)
             write_response_file(
                 rsp,
                 filter_expr=expr,
@@ -134,7 +222,7 @@ class TestRunTestShard(unittest.TestCase):
             )
             lines = rsp.read_text(encoding="utf-8").splitlines()
             self.assertEqual(lines[0], "--filter")
-            self.assertEqual(lines[1], "FullyQualifiedName~EmbedIO.Tests.A.|FullyQualifiedName~EmbedIO.Tests.B.")
+            self.assertEqual(lines[1], "FullyQualifiedName~EmbedIO.Tests.A.|FullyQualifiedName=EmbedIO.Tests.B.One")
             self.assertIn("--coverlet", lines)
             self.assertIn("--minimum-expected-tests", lines)
             self.assertIn("42", lines)
