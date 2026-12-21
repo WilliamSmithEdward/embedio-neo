@@ -17,7 +17,7 @@
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
-  <!-- The .NET 10 asset is analyzed for trimming and Native AOT. Reflection-based APIs
+  <!-- The .NET 11 asset is analyzed for trimming and Native AOT. Reflection-based APIs
        carry RequiresUnreferencedCode/RequiresDynamicCode so applications see them. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
     <IsAotCompatible>true</IsAotCompatible>

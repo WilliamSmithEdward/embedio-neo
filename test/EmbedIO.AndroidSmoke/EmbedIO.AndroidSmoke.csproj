@@ -12,7 +12,7 @@
     <ApplicationId>io.embedioneo.smoke597</ApplicationId>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
@@ -20,6 +20,7 @@
     <Compile Include="../Shared/HttpsSmoke.cs" Link="PlatformTests/HttpsSmoke.cs" />
     <Compile Include="../../src/EmbedIO/Internal/Responses/AsyncWriteGate.cs" Link="PlatformTests/AsyncWriteGate.cs" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
-    <ProjectReference Include="../../src/EmbedIO/EmbedIO.csproj" />
+    <!-- Build EmbedIO in Release (Optimize=true) to match NuGet packages and avoid the .NET 11.0.1 CoreCLR interpreter filter bug (dotnet/runtime#137632) in Debug generic async state machines. -->
+    <ProjectReference Include="../../src/EmbedIO/EmbedIO.csproj" SetConfiguration="Configuration=Release" />
   </ItemGroup>
 </Project>

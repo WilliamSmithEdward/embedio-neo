@@ -66,6 +66,14 @@ MAUI 11 platform workloads without multiplying package target matrices.
    `net10.0-maccatalyst`, and `net10.0-windows10.0.19041.0`) to `net11.0`.
 3. If your application uses .NET MAUI, update `Microsoft.Maui.Controls` to
    `11.0.20` (or later) and install the matching .NET 11 MAUI workloads (Xcode
-   27.2 for iOS and Mac Catalyst).
+   27.2 for iOS and Mac Catalyst; Android requires `SupportedOSPlatformVersion`
+   `24.0` or later). Note that on .NET 11.0.1, iOS Simulator and Mac Catalyst
+   Debug builds running under the CoreCLR interpreter hit
+   [dotnet/runtime#137632](https://github.com/dotnet/runtime/issues/137632) in
+   unoptimized (`Optimize=false`) generic `async` state machines with `when`
+   exception filters. Published NuGet packages compile `EmbedIO` in `Release`
+   (`Optimize=true`) and are unaffected; source-referenced MAUI Debug projects
+   should build `EmbedIO.csproj` in `Release` until
+   [dotnet/runtime#138007](https://github.com/dotnet/runtime/pull/138007) ships.
 4. Restore, rebuild, and re-run your application's HTTP, HTTPS, HTTP/3,
    WebSocket, serialization, and platform tests against the upgraded target.
