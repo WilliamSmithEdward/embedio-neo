@@ -7,6 +7,14 @@ on:
         description: Use the source-verified native artifacts built earlier in this workflow run
         type: boolean
         default: false
+      reuse-feed-artifact:
+        description: Use the sealed exact-source quic-runtime-feed artifact uploaded earlier in this workflow run
+        type: boolean
+        default: false
+      run-compatibility:
+        description: Run the macOS hardened-runtime and oldest-libc floor jobs
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
@@ -21,13 +29,13 @@ env:
 
 jobs:
   native:
-    if: ${{ !inputs.reuse-native-artifacts }}
+    if: ${{ !inputs.reuse-native-artifacts && !inputs.reuse-feed-artifact }}
     uses: ./.github/workflows/quic-native.yml
 
   package:
     name: Assemble the six-RID runtime package
     needs: [native]
-    if: ${{ always() && !cancelled() && (inputs.reuse-native-artifacts || needs.native.result == 'success') }}
+    if: ${{ always() && !cancelled() && !inputs.reuse-feed-artifact && (inputs.reuse-native-artifacts || needs.native.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,6 +45,8 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14.6'
@@ -59,12 +69,11 @@ jobs:
   portable:
     name: Portable TLS (${{ matrix.rid }})
     needs: [package]
-    # A skipped native job (reused artifacts) would otherwise skip this job too,
+    # A skipped native or package job (reused artifacts) would otherwise skip this job too,
     # because a skip propagates down the needs chain.
-    if: ${{ always() && !cancelled() && needs.package.result == 'success' }}
+    if: ${{ always() && !cancelled() && (inputs.reuse-feed-artifact || needs.package.result == 'success') }}
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         include:
           - {os: ubuntu-24.04, rid: linux-x64, musl: false}
@@ -83,6 +92,8 @@ jobs:
         if: ${{ !matrix.musl }}
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: ${{ !matrix.musl }}
         with:
@@ -140,7 +151,7 @@ jobs:
   hardened:
     name: Hardened runtime (osx-arm64)
     needs: [package]
-    if: ${{ always() && !cancelled() && needs.package.result == 'success' }}
+    if: ${{ always() && !cancelled() && inputs.run-compatibility && (inputs.reuse-feed-artifact || needs.package.result == 'success') }}
     runs-on: macos-26
     timeout-minutes: 25
     steps:
@@ -150,6 +161,8 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14.6'
@@ -186,7 +199,7 @@ jobs:
   floor:
     name: Oldest libc (${{ matrix.rid }})
     needs: [package]
-    if: ${{ always() && !cancelled() && needs.package.result == 'success' }}
+    if: ${{ always() && !cancelled() && inputs.run-compatibility && (inputs.reuse-feed-artifact || needs.package.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -205,6 +218,8 @@ jobs:
         if: ${{ !matrix.musl }}
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14.6'

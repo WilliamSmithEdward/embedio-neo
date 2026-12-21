@@ -34,26 +34,27 @@ concurrency:
 
 jobs:
   changes:
-    # Documentation-only pull requests skip the test matrix and the app smokes;
-    # static analysis, the package build and CI passed still run. A changed path
-    # is documentation when it matches one of these patterns:
-    #   docs/**              guides, platform notes, project records, docs/toc.yml
-    #   images/**            README images and the package icon
-    #   **/*.md              README.md, CHANGELOG.md, MIGRATION.md, CLI.md,
-    #                        AGENT_PRIMER.md, AGENTS.md, CONTRIBUTING.md,
-    #                        SECURITY.md and every other Markdown file
-    #   docfx.json, toc.yml  the DocFX site definition
-    # The build job packs and checks README.md and the icon on every run, so a
-    # change to either is still verified. Everything else (source, tests, scripts,
-    # workflows, lock files, licenses, props) is code. Pushes and manual dispatches
-    # always run everything, including the legs that pull requests leave out (the
-    # Android lifecycle smoke and the macOS compatibility job); iOS and the
-    # Windows AppContainer smoke are manual only.
+    # Pull requests classify changed paths fail-closed:
+    # - Security-tooling-only PRs (.github/security/**, scripts/security/**,
+    #   security/updater workflows, zizmor/dependabot config) skip CI builds,
+    #   tests, and app smokes because the standalone Security and Malware scan
+    #   workflows already validate them.
+    # - Documentation-only PRs (docs/**, images/**, **/*.md, docfx.json,
+    #   toc.yml) keep static analysis, source quality, and the managed package
+    #   build/notice check while skipping tests, QUIC, and app smokes.
+    # - Code PRs run sharded tests, static analysis, source quality, packages,
+    #   AOT, WebTransport, and Portable TLS, while scoping MAUI smokes and
+    #   native compatibility (Oldest libc, Hardened runtime, and the duplicate
+    #   7-package malware scan) to PRs that touch those domains or global pins.
+    # Pushes to main and manual dispatches always run everything.
     name: Classify the changed files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      security_only: ${{ steps.classify.outputs.security_only }}
+      maui: ${{ steps.classify.outputs.maui }}
+      quic_compat: ${{ steps.classify.outputs.quic_compat }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -61,7 +62,7 @@ jobs:
           persist-credentials: false
           # The merge base of the pull request must be reachable.
           fetch-depth: 0
-      - name: Decide whether the change reaches beyond the documentation
+      - name: Classify changed files into CI scopes
         id: classify
         shell: bash
         env:
@@ -71,36 +72,72 @@ jobs:
         run: |
           set -euo pipefail
           code=true
+          security_only=false
+          maui=true
+          quic_compat=true
           if test "$EVENT_NAME" = pull_request; then
             code=false
+            has_docs=false
+            has_security=false
+            maui=false
+            quic_compat=false
             # Three dots: the files this pull request changes since its merge base,
             # not what the base branch gained after the branch left it.
             git diff --name-only "$BASE_SHA...$HEAD_SHA" > changed-files.txt
-            # Nothing to classify means nothing to skip.
-            test -s changed-files.txt || code=true
-            while IFS= read -r path; do
-              case "$path" in
-                docs/*|images/*|*.md|docfx.json|toc.yml) echo "docs: $path" ;;
-                *) code=true; echo "code: $path" ;;
-              esac
-            done < changed-files.txt
+            if ! test -s changed-files.txt; then
+              # Nothing to classify means fail closed and run everything.
+              code=true
+              maui=true
+              quic_compat=true
+            else
+              while IFS= read -r path; do
+                case "$path" in
+                  .github/security/*|scripts/security/*|.github/zizmor.yml|.github/requirements/zizmor.txt|.github/dependabot.yml|.github/workflows/security.yml|.github/workflows/malware-scan.yml|.github/workflows/update-yara-rules.yml|.github/workflows/update-images.yml|.github/workflows/scorecard.yml|.github/workflows/auto-merge.yml|.github/workflows/relock-dependabot.yml|.github/workflows/dotnet-sdk-canary.yml)
+                    has_security=true
+                    echo "security: $path"
+                    ;;
+                  docs/*|images/*|*.md|docfx.json|toc.yml)
+                    has_docs=true
+                    echo "docs: $path"
+                    ;;
+                  *)
+                    code=true
+                    echo "code: $path"
+                    case "$path" in
+                      src/EmbedIO.Quic/*|src/EmbedIO.Cli/*|src/EmbedIO.Jwt/*|src/EmbedIO.JsonServer/*|src/EmbedIO.DependencyInjection/*|src/EmbedIO.Testing/*|src/EmbedIO.Generators/*|native/*|tools/*|test/EmbedIO.Tests/*|test/EmbedIO.Quic/*|test/EmbedIO.Quic.PackageConsumer/*|test/EmbedIO.Fuzz/*|test/EmbedIO.SharpFuzz/*|test/EmbedIO.Performance/*|test/EmbedIO.Conformance/*|test/EmbedIO.LoadBenchmark/*|test/EmbedIO.AotSmoke/*|test/EmbedIO.AppContainerSmoke/*|test/EmbedIO.Compatibility/*|test/EmbedIO.Cli.TestPlugin/*|test/EmbedIO.Legacy*/*|test/EmbedIO.RuntimeCloseProbe/*|test/JsonMigrationProbe/*|.github/workflows/quic-*.yml|.github/workflows/aot-smoke.yml|.github/workflows/fuzz.yml|.github/workflows/sharpfuzz.yml|.github/workflows/afl.yml|.github/actions/quic-*|.github/test/*|.github/requirements/prettycsharp.txt|.github/requirements/openapi.txt|.github/requirements/conformance-oracles.txt|scripts/run_test_shard.py|scripts/test_run_test_shard.py|scripts/check_source_quality.py|scripts/test_source_quality.py|scripts/check_analyzer_suppressions.py|scripts/test_analyzer_*.py|scripts/test_merge_review.py|scripts/run-quic-*|scripts/run-afl*|scripts/run-sharpfuzz*|scripts/setup_datagram_peer.py|scripts/compatibility_audit.py)
+                        ;;
+                      *)
+                        maui=true
+                        ;;
+                    esac
+                    case "$path" in
+                      src/EmbedIO/*|src/EmbedIO.Cli/*|src/EmbedIO.Jwt/*|src/EmbedIO.JsonServer/*|src/EmbedIO.DependencyInjection/*|src/EmbedIO.Testing/*|src/EmbedIO.Generators/*|tools/*|test/EmbedIO.Tests/*|test/EmbedIO.Fuzz/*|test/EmbedIO.SharpFuzz/*|test/EmbedIO.Performance/*|test/EmbedIO.Conformance/*|test/EmbedIO.LoadBenchmark/*|test/EmbedIO.AotSmoke/*|test/EmbedIO.AppContainerSmoke/*|test/EmbedIO.Compatibility/*|test/EmbedIO.Cli.TestPlugin/*|test/EmbedIO.Legacy*/*|test/EmbedIO.RuntimeCloseProbe/*|test/JsonMigrationProbe/*|test/EmbedIO.MauiHttpsSmoke/*|test/EmbedIO.MacCatalystSmoke/*|test/EmbedIO.AndroidSmoke/*|test/EmbedIO.HttpsCertificates/*|.github/workflows/maui-https.yml|.github/workflows/mac-catalyst.yml|.github/workflows/android-smoke.yml|.github/workflows/aot-smoke.yml|.github/workflows/fuzz.yml|.github/workflows/sharpfuzz.yml|.github/workflows/afl.yml|.github/requirements/prettycsharp.txt|.github/requirements/openapi.txt|.github/requirements/conformance-oracles.txt|scripts/run_test_shard.py|scripts/test_run_test_shard.py|scripts/check_source_quality.py|scripts/test_source_quality.py|scripts/check_analyzer_suppressions.py|scripts/test_analyzer_*.py|scripts/test_merge_review.py|scripts/maui_https_ci.ps1|scripts/run_maui_*|scripts/run_mac_catalyst_*|scripts/run_android_*|scripts/compatibility_audit.py)
+                        ;;
+                      *)
+                        quic_compat=true
+                        ;;
+                    esac
+                    ;;
+                esac
+              done < changed-files.txt
+              if [ "$code" = false ] && [ "$has_security" = true ] && [ "$has_docs" = false ]; then
+                security_only=true
+              fi
+            fi
           fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "code=$code"
+          printf 'code=%s\nsecurity_only=%s\nmaui=%s\nquic_compat=%s\n' "$code" "$security_only" "$maui" "$quic_compat" >> "$GITHUB_OUTPUT"
+          printf 'code=%s security_only=%s maui=%s quic_compat=%s\n' "$code" "$security_only" "$maui" "$quic_compat"
 
-  test:
-    name: Test (${{ matrix.os }})
+  test-ubuntu:
+    name: Test (ubuntu-24.04, shard ${{ matrix.shard }}/4)
     needs: [changes, quic-native]
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: ubuntu-24.04, native-rid: linux-x64}
-          - {os: windows-2025, native-rid: ''}
-          - {os: macos-15, native-rid: osx-arm64}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,22 +151,17 @@ jobs:
         with:
           python-version: '3.14.6'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: runner.os != 'Windows'
         with:
-          name: quic-native-${{ matrix.native-rid }}
+          name: quic-native-linux-x64
           path: TestResults/quic-test-native
       - name: Verify the source-build test TLS runtime
-        if: runner.os != 'Windows'
         shell: bash
-        env:
-          QUIC_RID: ${{ matrix.native-rid }}
         run: |
           set -euo pipefail
           python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
-          python3 native/EmbedIO.Quic.Tls/stage.py asset --output TestResults/quic-test-native --rids "$QUIC_RID"
+          python3 native/EmbedIO.Quic.Tls/stage.py asset --output TestResults/quic-test-native --rids linux-x64
           printf 'EmbedIOQuicNativeTlsDirectory=%s/TestResults/quic-test-native\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - name: Install the pinned MsQuic library for the .NET QUIC test client
-        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
@@ -139,8 +171,218 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes "$package"
           dpkg-query --show libmsquic
+      - name: Restore from the lock files
+        run: dotnet restore EmbedIO.sln --locked-mode
+      - name: Build the tests
+        run: dotnet build test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-restore -p:RunAnalyzers=true
+      - name: Provision the pinned independent QUIC datagram peer
+        shell: bash
+        run: python scripts/setup_datagram_peer.py
+      - name: Install OpenAPI validator
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/openapi-venv"
+          "$RUNNER_TEMP/openapi-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r .github/requirements/openapi.txt
+      - name: Run the sharded regression suite and OpenAPI checks
+        shell: bash
+        env:
+          EMBEDIO_REQUIRE_QUIC: '1'
+          EMBEDIO_MINIMUM_REGRESSION_TESTS: '7680'
+          EMBEDIO_REGRESSION_TIMEOUT: '8m'
+          TEST_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          coverage=()
+          if test "$GITHUB_EVENT_NAME" = push; then coverage=(--coverlet); fi
+          mkdir -p "$RUNNER_TEMP/embedio-crash-reports"
+          export DOTNET_DbgEnableMiniDump=1
+          export DOTNET_EnableCrashReportOnly=1
+          export DOTNET_DbgMiniDumpName="$RUNNER_TEMP/embedio-crash-reports/crash.%p"
+          python3 scripts/run_test_shard.py \
+            --assembly test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            --mode shard --shard "$TEST_SHARD" --total 4 \
+            --minimum-total-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" \
+            --results-directory TestResults \
+            --trx-filename "ubuntu-shard-${TEST_SHARD}.trx" \
+            --timeout "$EMBEDIO_REGRESSION_TIMEOUT" \
+            --openapi-validator "$RUNNER_TEMP/openapi-venv/bin/openapi-spec-validator" \
+            --openapi-dir test/EmbedIO.Tests/bin/Release/net10.0/openapi \
+            ${coverage[@]+"${coverage[@]}"}
+      - name: Verify independent HPACK interoperability
+        if: matrix.shard == 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/hpack-venv"
+          "$RUNNER_TEMP/hpack-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r test/EmbedIO.Fuzz/hpack-requirements.txt
+          "$RUNNER_TEMP/hpack-venv/bin/python" test/EmbedIO.Fuzz/hpack_interop.py generate unused TestResults/hpack-independent.jsonl
+          dotnet restore test/EmbedIO.Fuzz/EmbedIO.Fuzz.csproj --locked-mode
+          dotnet run --project test/EmbedIO.Fuzz/EmbedIO.Fuzz.csproj -c Release --no-restore -- --hpack-corpus TestResults/hpack-independent.jsonl TestResults/hpack-ours.jsonl
+          "$RUNNER_TEMP/hpack-venv/bin/python" test/EmbedIO.Fuzz/hpack_interop.py verify TestResults/hpack-independent.jsonl TestResults/hpack-ours.jsonl
+      - name: Verify independent QPACK codecs and feedback
+        if: matrix.shard == 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/qpack-venv"
+          "$RUNNER_TEMP/qpack-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r test/EmbedIO.QpackInterop/requirements.txt
+          dotnet restore test/EmbedIO.QpackInterop/EmbedIO.QpackInterop.csproj --locked-mode
+          dotnet build test/EmbedIO.QpackInterop/EmbedIO.QpackInterop.csproj -c Release --no-restore
+          dotnet build src/EmbedIO/EmbedIO.csproj -c Release --no-restore
+          "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/net10.0/EmbedIO.dll
+          "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/netstandard2.0/EmbedIO.dll
+      - name: Verify ZIP concurrency with a constrained worker pool
+        if: matrix.shard == 1
+        env:
+          DOTNET_PROCESSOR_COUNT: 2
+        run: dotnet test --project test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-build --filter FullyQualifiedName~Issue491_ZipConcurrency --report-trx --results-directory TestResults/zip-constrained --timeout 2m --minimum-expected-tests 27
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-ubuntu-24.04-shard-${{ matrix.shard }}
+          path: TestResults/
+          if-no-files-found: error
+      - name: Retain Unix test-host crash reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: test-host-crash-reports-ubuntu-24.04-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/embedio-crash-reports/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Windows uses Schannel rather than the private native TLS runtime, so both
+  # the sharded Windows tests and Windows Schannel validation start immediately
+  # without waiting on quic-native.
+  test-windows:
+    name: Test (windows-2025, shard ${{ matrix.shard }}/3)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.6'
+      - name: Restore from the lock files
+        run: dotnet restore EmbedIO.sln --locked-mode
+      - name: Build the tests
+        run: dotnet build test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-restore -p:RunAnalyzers=true
+      - name: Provision the pinned independent QUIC datagram peer
+        shell: bash
+        run: python scripts/setup_datagram_peer.py
+      - name: Run the sharded regression suite
+        shell: bash
+        env:
+          EMBEDIO_REQUIRE_QUIC: '1'
+          EMBEDIO_MINIMUM_REGRESSION_TESTS: '7680'
+          EMBEDIO_REGRESSION_TIMEOUT: '10m'
+          TEST_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          coverage=()
+          if test "$GITHUB_EVENT_NAME" = push; then coverage=(--coverlet); fi
+          python scripts/run_test_shard.py \
+            --assembly test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            --mode shard --shard "$TEST_SHARD" --total 3 \
+            --minimum-total-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" \
+            --results-directory TestResults \
+            --trx-filename "windows-shard-${TEST_SHARD}.trx" \
+            --timeout "$EMBEDIO_REGRESSION_TIMEOUT" \
+            ${coverage[@]+"${coverage[@]}"}
+      - name: Verify ZIP concurrency with a constrained worker pool
+        if: matrix.shard == 1
+        env:
+          DOTNET_PROCESSOR_COUNT: 2
+        run: dotnet test --project test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-build --filter FullyQualifiedName~Issue491_ZipConcurrency --report-trx --results-directory TestResults/zip-constrained --timeout 2m --minimum-expected-tests 27
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-windows-2025-shard-${{ matrix.shard }}
+          path: TestResults/
+          if-no-files-found: error
+
+  windows-schannel:
+    name: Windows recordless QUIC TLS
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.6'
+      - name: Provision the pinned independent QUIC datagram peer
+        shell: bash
+        run: python scripts/setup_datagram_peer.py
+      - name: Validate Windows recordless QUIC TLS
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/run-quic-schannel.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-windows-schannel
+          path: TestResults/
+          if-no-files-found: error
+
+  # Pull requests run the targeted macOS-sensitive profile (QUIC/HTTP3,
+  # WebTransport, WebSockets, TLS, sockets/accept-reset, files, CLI, ZIP).
+  # Pushes to main and manual dispatches run the full suite across 2 shards.
+  test-macos:
+    name: Test (macos-15, ${{ matrix.label }})
+    needs: [changes, quic-native]
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(github.event_name == 'pull_request' && '{"include":[{"label":"targeted","mode":"macos-pr","shard":1,"total":1}]}' || '{"include":[{"label":"shard 1/2","mode":"shard","shard":1,"total":2},{"label":"shard 2/2","mode":"shard","shard":2,"total":2}]}') }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.6'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: quic-native-osx-arm64
+          path: TestResults/quic-test-native
+      - name: Verify the source-build test TLS runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
+          python3 native/EmbedIO.Quic.Tls/stage.py asset --output TestResults/quic-test-native --rids osx-arm64
+          printf 'EmbedIOQuicNativeTlsDirectory=%s/TestResults/quic-test-native\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - name: Install the pinned macOS MsQuic library for the .NET QUIC test client
-        if: runner.os == 'macOS'
         shell: bash
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -170,78 +412,44 @@ jobs:
       - name: Provision the pinned independent QUIC datagram peer
         shell: bash
         run: python scripts/setup_datagram_peer.py
-      - name: Validate Windows recordless QUIC TLS
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: pwsh -NoProfile -File scripts/run-quic-schannel.ps1
-      - name: Run the regression suite
+      - name: Run the macOS regression suite
         shell: bash
         env:
           EMBEDIO_REQUIRE_QUIC: '1'
           EMBEDIO_MINIMUM_REGRESSION_TESTS: '7680'
-          # Scheduling allowance; case deadlines and discovery stay enforced.
-          EMBEDIO_REGRESSION_TIMEOUT: '12m'
+          EMBEDIO_REGRESSION_TIMEOUT: '10m'
+          TEST_MODE: ${{ matrix.mode }}
+          TEST_SHARD: ${{ matrix.shard }}
+          TEST_TOTAL: ${{ matrix.total }}
         run: |
           set -euo pipefail
-          # Coverage has no consumer on pull requests (no upload, no threshold), so
-          # only pushes to main pay for the instrumented run.
-          coverage=''
-          if test "$GITHUB_EVENT_NAME" = push; then coverage=--coverlet; fi
-          if test "$RUNNER_OS" != Windows; then
-            # Owner-approved ordinary CI diagnostics: JSON crash reports only,
-            # without heap dumps or changes to regression/failure policy.
-            mkdir -p "$RUNNER_TEMP/embedio-crash-reports"
-            export DOTNET_DbgEnableMiniDump=1
-            export DOTNET_EnableCrashReportOnly=1
-            export DOTNET_DbgMiniDumpName="$RUNNER_TEMP/embedio-crash-reports/crash.%p"
+          coverage=()
+          if test "$GITHUB_EVENT_NAME" = push; then coverage=(--coverlet); fi
+          mkdir -p "$RUNNER_TEMP/embedio-crash-reports"
+          export DOTNET_DbgEnableMiniDump=1
+          export DOTNET_EnableCrashReportOnly=1
+          export DOTNET_DbgMiniDumpName="$RUNNER_TEMP/embedio-crash-reports/crash.%p"
+          extra=()
+          if [ "$TEST_MODE" = shard ]; then
+            extra=(--shard "$TEST_SHARD" --total "$TEST_TOTAL")
+          else
+            extra=(--minimum-selected-tests 1200)
           fi
-          dotnet test --project test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-build --report-trx --results-directory TestResults --timeout "$EMBEDIO_REGRESSION_TIMEOUT" --minimum-expected-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" $coverage
-      - name: Verify independent HPACK interoperability
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 --version
-          python3 -m venv "$RUNNER_TEMP/hpack-venv"
-          "$RUNNER_TEMP/hpack-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r test/EmbedIO.Fuzz/hpack-requirements.txt
-          "$RUNNER_TEMP/hpack-venv/bin/python" test/EmbedIO.Fuzz/hpack_interop.py generate unused TestResults/hpack-independent.jsonl
-          dotnet restore test/EmbedIO.Fuzz/EmbedIO.Fuzz.csproj --locked-mode
-          dotnet run --project test/EmbedIO.Fuzz/EmbedIO.Fuzz.csproj -c Release --no-restore -- --hpack-corpus TestResults/hpack-independent.jsonl TestResults/hpack-ours.jsonl
-          "$RUNNER_TEMP/hpack-venv/bin/python" test/EmbedIO.Fuzz/hpack_interop.py verify TestResults/hpack-independent.jsonl TestResults/hpack-ours.jsonl
-      - name: Validate written OpenAPI documents independently
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/openapi-venv"
-          "$RUNNER_TEMP/openapi-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r .github/requirements/openapi.txt
-          # OpenAPI and typed-result regressions write these during the full test run above.
-          "$RUNNER_TEMP/openapi-venv/bin/openapi-spec-validator" \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/people.json \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/values.json \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/security.json \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/declared.json \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/typed-errors.json \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/typed-binding.json \
-            test/EmbedIO.Tests/bin/Release/net10.0/openapi/minimal-endpoints.json
-      - name: Verify independent QPACK codecs and feedback
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/qpack-venv"
-          "$RUNNER_TEMP/qpack-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r test/EmbedIO.QpackInterop/requirements.txt
-          dotnet restore test/EmbedIO.QpackInterop/EmbedIO.QpackInterop.csproj --locked-mode
-          dotnet build test/EmbedIO.QpackInterop/EmbedIO.QpackInterop.csproj -c Release --no-restore
-          dotnet build src/EmbedIO/EmbedIO.csproj -c Release --no-restore
-          "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/net10.0/EmbedIO.dll
-          "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/netstandard2.0/EmbedIO.dll
+          python3 scripts/run_test_shard.py \
+            --assembly test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            --mode "$TEST_MODE" ${extra[@]+"${extra[@]}"} \
+            --minimum-total-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" \
+            --results-directory TestResults \
+            --trx-filename "macos-${TEST_MODE}-${TEST_SHARD}.trx" \
+            --timeout "$EMBEDIO_REGRESSION_TIMEOUT" \
+            ${coverage[@]+"${coverage[@]}"}
       - name: Verify ZIP concurrency with a constrained worker pool
+        if: matrix.shard == 1
         env:
           DOTNET_PROCESSOR_COUNT: 2
         run: dotnet test --project test/EmbedIO.Tests/EmbedIO.Tests.csproj -c Release --no-build --filter FullyQualifiedName~Issue491_ZipConcurrency --report-trx --results-directory TestResults/zip-constrained --timeout 2m --minimum-expected-tests 27
       - name: Stress immediate client resets on macOS
-        if: runner.os == 'macOS'
+        if: matrix.shard == 1
         shell: bash
         run: |
           set -euo pipefail
@@ -254,14 +462,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: test-results-${{ matrix.os }}
+          name: test-results-macos-15-${{ matrix.mode }}-${{ matrix.shard }}
           path: TestResults/
           if-no-files-found: error
       - name: Retain Unix test-host crash reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure() && runner.os != 'Windows'
+        if: failure()
         with:
-          name: test-host-crash-reports-${{ matrix.os }}
+          name: test-host-crash-reports-macos-15-${{ matrix.mode }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/embedio-crash-reports/*.json
           if-no-files-found: ignore
           retention-days: 7
@@ -374,6 +582,8 @@ jobs:
 
   static-analysis:
     name: Static analysis
+    needs: [changes]
+    if: needs.changes.outputs.security_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -392,6 +602,7 @@ jobs:
           python3 scripts/test_analyzer_suppressions.py
           python3 scripts/test_analyzer_inventory.py
           python3 scripts/test_merge_review.py
+          python3 scripts/test_run_test_shard.py
           python3 scripts/check_analyzer_suppressions.py
           dotnet run --project tools/EmbedIO.AnalyzerGuard -c Release --no-restore -- .
       - name: Validate the .NET SDK updater
@@ -401,21 +612,6 @@ jobs:
           dotnet restore test/EmbedIO.Quic/EmbedIO.Quic.csproj --locked-mode
           dotnet build test/EmbedIO.Quic/EmbedIO.Quic.csproj -c Release --no-restore -p:RunAnalyzers=true
           dotnet test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll self-test
-      - name: Check source formatting and informational diagnostics
-        run: |
-          python3 -m venv "$RUNNER_TEMP/source-quality-venv"
-          "$RUNNER_TEMP/source-quality-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r .github/requirements/prettycsharp.txt
-          "$RUNNER_TEMP/source-quality-venv/bin/python" scripts/test_source_quality.py
-          "$RUNNER_TEMP/source-quality-venv/bin/python" scripts/check_source_quality.py
-      - name: Validate bounded standards capture controls
-        run: '"$RUNNER_TEMP/source-quality-venv/bin/python" -I test/EmbedIO.Conformance/standards/test_capture_standards.py'
-      - name: Upload source quality reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: source-quality
-          path: TestResults/source-quality/
-          if-no-files-found: warn
       - name: Verify formatting
         # Folder mode covers the test and tool projects outside EmbedIO.sln too, the MAUI
         # apps included, without loading them; SDK-generated files are skipped.
@@ -451,10 +647,51 @@ jobs:
           dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll load-failure-check
           dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll native-census-check
 
+  source-quality:
+    name: Source quality (${{ matrix.kind }})
+    needs: [changes]
+    if: needs.changes.outputs.security_only != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [style, analyzers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore from the lock files
+        run: dotnet restore EmbedIO.sln --locked-mode
+      - name: Check PrettyCSharp formatting and standards capture controls
+        if: matrix.kind == 'style'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/source-quality-venv"
+          "$RUNNER_TEMP/source-quality-venv/bin/python" -m pip --isolated install --require-hashes --only-binary=:all: -r .github/requirements/prettycsharp.txt
+          "$RUNNER_TEMP/source-quality-venv/bin/python" scripts/test_source_quality.py
+          "$RUNNER_TEMP/source-quality-venv/bin/python" scripts/check_source_quality.py --mode pretty
+          "$RUNNER_TEMP/source-quality-venv/bin/python" -I test/EmbedIO.Conformance/standards/test_capture_standards.py
+      - name: Check informational diagnostics
+        env:
+          QUALITY_KIND: ${{ matrix.kind }}
+        run: python3 scripts/check_source_quality.py --mode messages --kind "$QUALITY_KIND"
+      - name: Upload source quality reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-quality-${{ matrix.kind }}
+          path: TestResults/source-quality/
+          if-no-files-found: warn
+
   build:
     name: Build and check the NuGet packages
     needs: [changes, quic-native]
-    if: ${{ always() && !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.code == 'false' || needs.quic-native.result == 'success') }}
+    if: ${{ always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.security_only != 'true' && (needs.changes.outputs.code == 'false' || needs.quic-native.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -483,16 +720,31 @@ jobs:
           runtime=()
           if [ "$CODE_CHANGED" = true ]; then runtime=(--native-staging TestResults/quic-native-staged); fi
           python3 scripts/check_packages.py dist "${runtime[@]}"
+      - name: Seal the exact-source local QUIC feed for Portable QUIC TLS
+        if: needs.changes.outputs.code == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(dotnet msbuild src/EmbedIO/EmbedIO.csproj -getProperty:PackageVersion)
+          mkdir -p TestResults/quic-runtime-feed
+          cp "dist/EmbedIO-Neo.${version}.nupkg" "dist/EmbedIO-Neo.Quic.Native.${version}.nupkg" TestResults/quic-runtime-feed/
+          python3 native/EmbedIO.Quic.Tls/package_feed.py --staged TestResults/quic-native-staged --feed TestResults/quic-runtime-feed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nupkg
           path: dist/*.nupkg
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.changes.outputs.code == 'true'
+        with:
+          name: quic-runtime-feed
+          path: TestResults/quic-runtime-feed/
+          if-no-files-found: error
 
   package-malware:
     name: Package malware scan
     needs: [changes, build]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.quic_compat == 'true'
     uses: ./.github/workflows/malware-scan.yml
     with:
       package-artifact: nupkg
@@ -503,14 +755,14 @@ jobs:
   mac-catalyst:
     name: Mac Catalyst
     needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.maui == 'true'
     uses: ./.github/workflows/mac-catalyst.yml
 
   android:
     name: Android
     # The Android 10 lifecycle smoke runs on pushes to main and manual
     # dispatches only (owner decision, 2026-10-15: about 4.3 minutes per run);
-    # the MAUI HTTPS android leg below still runs on every code pull request.
+    # the MAUI HTTPS android leg below runs on MAUI-relevant pull requests.
     needs: [changes]
     if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/android-smoke.yml
@@ -518,7 +770,7 @@ jobs:
   maui-https:
     name: MAUI HTTPS
     needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.maui == 'true'
     uses: ./.github/workflows/maui-https.yml
     with:
       update-locks: ${{ inputs.update-https-locks == true }}
@@ -541,14 +793,18 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/quic-native.yml
+    with:
+      use-cache: true
 
   quic-portable:
     name: Portable QUIC TLS
-    needs: [changes, quic-native]
+    needs: [changes, build]
     if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/quic-portable.yml
     with:
       reuse-native-artifacts: true
+      reuse-feed-artifact: true
+      run-compatibility: ${{ needs.changes.outputs.quic_compat == 'true' }}
 
   # The independent quic-go peer for the WebTransport interop jobs, built once in the
   # Go image its one-line Dockerfile pins by digest; go.sum verifies the modules.
@@ -674,7 +930,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, test, compatibility, static-analysis, build, package-malware, mac-catalyst, android, maui-https, aot-smoke, quic-native, quic-portable, webtransport-peer, webtransport-interop]
+    needs: [changes, static-analysis, source-quality, test-ubuntu, test-windows, windows-schannel, test-macos, compatibility, build, package-malware, mac-catalyst, android, maui-https, aot-smoke, quic-native, quic-portable, webtransport-peer, webtransport-interop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -682,20 +938,50 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           CODE_CHANGED: ${{ needs.changes.outputs.code }}
+          SECURITY_ONLY: ${{ needs.changes.outputs.security_only }}
+          RUN_MAUI: ${{ needs.changes.outputs.maui }}
+          RUN_QUIC_COMPAT: ${{ needs.changes.outputs.quic_compat }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ['RESULTS'])
-          # Two skips are expected: every gated job on a documentation-only pull
-          # request, and the Android lifecycle smoke on any pull request. Any other
-          # skip, a failure or a cancellation fails the gate.
-          docs_only = results['changes']['result'] == 'success' and os.environ['CODE_CHANGED'] == 'false'
+          assert results['changes']['result'] == 'success', f"changes: {results['changes']['result']}"
+          code = os.environ['CODE_CHANGED'] == 'true'
+          security_only = os.environ['SECURITY_ONLY'] == 'true'
+          run_maui = os.environ['RUN_MAUI'] == 'true'
+          run_quic_compat = os.environ['RUN_QUIC_COMPAT'] == 'true'
           pull_request = os.environ['EVENT_NAME'] == 'pull_request'
-          gated = {'test', 'compatibility', 'mac-catalyst', 'android', 'maui-https', 'aot-smoke', 'quic-native', 'quic-portable', 'package-malware', 'webtransport-peer', 'webtransport-interop'}
+
+          code_jobs = {
+              'test-ubuntu', 'test-windows', 'windows-schannel', 'test-macos',
+              'compatibility', 'aot-smoke', 'quic-native', 'quic-portable',
+              'webtransport-peer', 'webtransport-interop',
+          }
+          security_skippable = {'static-analysis', 'source-quality', 'build'}
+          maui_jobs = {'mac-catalyst', 'maui-https'}
+
           for name, job in results.items():
-              optional = (docs_only and name in gated) or (pull_request and name == 'android')
-              expected = 'skipped' if optional else 'success'
+              if name == 'changes':
+                  expected = 'success'
+              elif name in security_skippable:
+                  expected = 'skipped' if security_only else 'success'
+              elif name in code_jobs:
+                  expected = 'skipped' if not code else 'success'
+              elif name in maui_jobs:
+                  expected = 'skipped' if (not code or not run_maui) else 'success'
+              elif name == 'package-malware':
+                  expected = 'skipped' if (not code or not run_quic_compat) else 'success'
+              elif name == 'android':
+                  expected = 'skipped' if (not code or pull_request) else 'success'
+              else:
+                  raise AssertionError(f"Unclassified CI job in gate: {name}")
               assert job['result'] == expected, f"{name}: {job['result']}; required {expected}"
-          print('Documentation-only change: the test matrix and the app smokes were skipped.' if docs_only else 'All required CI jobs passed.')
+
+          if security_only:
+              print('Security-tooling-only pull request: validated by standalone Security and Malware scan workflows.')
+          elif not code:
+              print('Documentation-only change: static analysis, source quality, and package checks passed.')
+          else:
+              print(f'All required CI jobs passed (maui={run_maui}, quic_compat={run_quic_compat}).')
           PY
