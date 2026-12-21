@@ -38,7 +38,7 @@ namespace EmbedIO.Internal
                 if (routeMatch == null)
                     continue;
 
-                $"[{context.Id}] Processing with {name}.".Debug(_logSource);
+                LogExtensions.Debug($"[{context.Id}] Processing with {name}.", _logSource);
 
                 if (telemetry is { } activeTelemetry)
                     activeTelemetry.Route = RequestTelemetry.Combine(prefix, module.BaseRoute);

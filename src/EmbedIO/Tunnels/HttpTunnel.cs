@@ -6,12 +6,7 @@ using System.Threading.Tasks;
 namespace EmbedIO
 {
     /// <summary>Owns an accepted tunnel stream and coordinates completion of its send direction.</summary>
-    public sealed class HttpTunnel :
-        IDisposable
-#if NET10_0_OR_GREATER
-        ,
-        IAsyncDisposable
-#endif
+    public sealed partial class HttpTunnel : IDisposable
     {
         private readonly object _sync = new();
         private readonly Func<CancellationToken, Task> _completeOutput;
@@ -229,4 +224,7 @@ namespace EmbedIO
             }
         }
     }
+#if NET10_0_OR_GREATER
+    public sealed partial class HttpTunnel : IAsyncDisposable { }
+#endif
 }
