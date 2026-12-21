@@ -2,9 +2,10 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from check_source_quality import check_pretty, expected_format, scan_failed
+from check_source_quality import check_messages, check_pretty, expected_format, scan_failed
 
 
 class SourceQualityTests(unittest.TestCase):
@@ -77,6 +78,26 @@ class SourceQualityTests(unittest.TestCase):
         self.assertNotIn("\n", result)
         self.assertIn(reason, result)
         self.assertEqual(expected_format("src/Other.cs", source), source)
+
+    def test_check_messages_respects_selected_kind(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src" / "Sample").mkdir(parents=True)
+            (root / "src" / "Sample" / "Sample.csproj").write_text("<Project />", encoding="utf-8")
+            seen = []
+
+            def fake_run(command, **_kwargs):
+                seen.append(command[2])
+                return SimpleNamespace(returncode=0, stdout="Format complete in 1ms.\n")
+
+            with patch("check_source_quality.ROOT", root), patch("check_source_quality.subprocess.run", side_effect=fake_run):
+                self.assertTrue(check_messages(root, kinds=("style",)))
+                self.assertEqual(seen, ["style"])
+                self.assertTrue((root / "summary-style.json").is_file())
+                seen.clear()
+                self.assertTrue(check_messages(root, kinds=("analyzers",)))
+                self.assertEqual(seen, ["analyzers"])
+                self.assertTrue((root / "summary-analyzers.json").is_file())
 
 
 if __name__ == "__main__":
