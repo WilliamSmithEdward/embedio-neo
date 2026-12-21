@@ -704,7 +704,7 @@ namespace EmbedIO
                         .AbortAsync(context, error)
                         .ConfigureAwait(false);
 
-                $"[{context.Id}] Operation canceled.".Debug(LogSource);
+                LogExtensions.Debug($"[{context.Id}] Operation canceled.", LogSource);
             }
 
             catch (OperationCanceledException error) when (

@@ -41,6 +41,8 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
       # Native AOT links with the platform toolchain. The Ubuntu archive packages are not
       # version-pinned here: the runner image's release stream provides them.
       - name: Install the Linux native toolchain

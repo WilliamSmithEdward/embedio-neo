@@ -250,17 +250,48 @@ def build(args):
     print(json.dumps({"passed": True, "wheel": wheel.name, "wheelSha256": result["wheelSha256"]}), flush=True)
 
 
+def reverify_cached(args):
+    """Re-verify a cached peer wheel against current sources and refresh sourceCommit."""
+    require(platform.system() in ("Darwin", "Linux") and platform.machine() == "x86_64", "Source peer proof requires x64 Linux or macOS")
+    require(re.fullmatch("[0-9a-f]{40}", args.source_commit) is not None, "Unexpected peer source commit")
+    asset = load_asset(args.native_output)
+    native_receipt = decode(asset["receipt"])
+    require(native_receipt["opensslVersion"] == pins.VERSION, "Peer OpenSSL build differs")
+    repository = ROOT.parents[1]
+    lock = repository / "test/EmbedIO.Conformance/drivers/requirements.txt"
+    require(re.findall(r"^cryptography==([^\s]+)", lock.read_text(), re.MULTILINE) == [VERSION], "Peer version differs from dependency lock")
+    receipt = decode(read(args.output / "peer-wheel.json"))
+    previous_commit = receipt.get("sourceCommit", "")
+    require(re.fullmatch("[0-9a-f]{40}", previous_commit) is not None, "Unexpected cached peer source commit")
+    require(receipt.get("host") == {"system": platform.system(), "machine": platform.machine()}, "Cached peer wheel host differs")
+    verify_artifact(args.output, previous_commit, asset["receipt"])
+    args.work.mkdir(parents=True, exist_ok=True)
+    wheel = args.output / receipt["wheel"]
+    dependencies = audit_wheel(wheel, args.work)
+    require(receipt.get("dependencies") == dependencies, "Cached peer wheel dependencies differ")
+    receipt["sourceCommit"] = args.source_commit
+    (args.output / "peer-wheel.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+    verify_artifact(args.output, args.source_commit, asset["receipt"])
+    print(json.dumps({"passed": True, "cached": True, "wheel": wheel.name, "wheelSha256": receipt["wheelSha256"]}), flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native-work", type=Path, required=True)
+    parser.add_argument("--native-work", type=Path)
     parser.add_argument("--native-output", type=Path, required=True)
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--reverify-cached", action="store_true")
     args = parser.parse_args()
     for name in ("native_work", "native_output", "work", "output", "archive"):
         value = getattr(args, name)
         if value is not None:
             setattr(args, name, value.resolve())
-    build(args)
+    if args.reverify_cached:
+        reverify_cached(args)
+    else:
+        if args.native_work is None:
+            parser.error("--native-work is required unless --reverify-cached is set")
+        build(args)

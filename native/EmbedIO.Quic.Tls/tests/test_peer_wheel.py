@@ -188,6 +188,41 @@ class PeerWheelTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.verify_artifact(output, "a" * 40, b"native receipt")
 
+    def test_reverify_cached_refreshes_commit_only_when_all_hashes_match(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            original = root / "original.whl"
+            self.wheel(original)
+            output = root / "artifact"
+            output.mkdir()
+            wheel = output / "cryptography-50.0.2-cp39-abi3-macosx_15_0_x86_64.whl"
+            module.add_license(original, wheel, (ROOT / "OpenSSL-LICENSE.txt").read_bytes())
+            native_receipt = json.dumps({"opensslVersion": module.pins.VERSION}).encode()
+            receipt = {"schemaVersion": 1, "sourceCommit": "a" * 40, "cryptographyVersion": module.VERSION,
+                       "sourceUrl": module.URL, "sourceArchiveSha256": module.ARCHIVE_SHA256, "rustVersion": module.RUST,
+                       "opensslVersion": module.pins.VERSION, "opensslArchiveSha256": module.pins.SHA256,
+                       "nativeBuildReceiptSha256": module.digest(native_receipt),
+                       "host": {"system": "Darwin", "machine": "x86_64"},
+                       "dependencies": ["/usr/lib/libSystem.B.dylib"],
+                       "wheel": wheel.name, "wheelSha256": module.digest(wheel.read_bytes()),
+                       "buildSourceHashes": {name: module.digest(module.canonical((ROOT / name).read_bytes())) for name in
+                                             ("build_peer_wheel.py", "peer-wheel-requirements.txt")}}
+            (output / "peer-wheel.json").write_text(json.dumps(receipt))
+            args = type("Args", (), {"native_output": root / "native", "work": root / "work",
+                                     "output": output, "source_commit": "b" * 40})()
+            with patch.object(module.platform, "system", return_value="Darwin"), \
+                    patch.object(module.platform, "machine", return_value="x86_64"), \
+                    patch.object(module, "load_asset", return_value={"receipt": native_receipt}), \
+                    patch.object(module, "audit_wheel", return_value=["/usr/lib/libSystem.B.dylib"]):
+                module.reverify_cached(args)
+                updated = json.loads((output / "peer-wheel.json").read_text())
+                self.assertEqual(updated["sourceCommit"], "b" * 40)
+                with self.assertRaises(ValueError):
+                    bad = type("Args", (), {"native_output": root / "native", "work": root / "work",
+                                            "output": output, "source_commit": "c" * 40})()
+                    with patch.object(module, "load_asset", return_value={"receipt": b'{"opensslVersion":"' + module.pins.VERSION.encode() + b'","other":1}'}):
+                        module.reverify_cached(bad)
+
 
 if __name__ == "__main__":
     unittest.main()
