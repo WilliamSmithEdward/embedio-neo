@@ -55,8 +55,8 @@ def main(directory, native_staging=None, native_rids=None):
             if package.name.startswith("EmbedIO-Neo.Cli."):
                 identity = "EmbedIO-Neo.Cli"
                 required = {"README.md", "licenses/embedio-cli-LICENSE",
-                            "tools/net10.0/any/EmbedIO.dll",
-                            "tools/net10.0/any/DotnetToolSettings.xml"}
+                            "tools/net11.0/any/EmbedIO.dll",
+                            "tools/net11.0/any/DotnetToolSettings.xml"}
             else:
                 identity = next((name for name in ("EmbedIO-Neo.DependencyInjection", "EmbedIO-Neo.JsonServer", "EmbedIO-Neo.Testing", "EmbedIO-Neo.Jwt", "EmbedIO-Neo")
                                  if package.name.startswith(name + ".")), None)
@@ -64,7 +64,7 @@ def main(directory, native_staging=None, native_rids=None):
                     raise ValueError(f"Unexpected package: {package.name}")
                 assembly = identity.replace("EmbedIO-Neo", "EmbedIO", 1)
                 required = {f"lib/{target}/{assembly}.dll"
-                            for target in ("netstandard2.0", "net10.0")}
+                            for target in ("netstandard2.0", "net11.0")}
                 if identity == "EmbedIO-Neo.JsonServer":
                     required.add("licenses/embedio-extras-LICENSE")
             if identity in identities or not required <= names:

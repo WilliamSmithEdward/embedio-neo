@@ -10,7 +10,7 @@ namespace EmbedIO.Routing
     /// <summary>An immutable, ordinal registry of application-relative routes for Location generation.</summary>
     public sealed class NamedRoutes
     {
-        private readonly Dictionary<string, string> _routes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _routes = [with(StringComparer.Ordinal)];
 
         /// <summary>Copies named complete application route templates. Duplicate names and unsafe literal paths fail at configuration.</summary>
         public NamedRoutes(IEnumerable<KeyValuePair<string, string>> routes)
@@ -138,7 +138,7 @@ namespace EmbedIO.Routing
                         continue;
                     }
 
-                    var end = segment.IndexOf('}', i + 1);
+                    var end = EmbedIO.Internal.StringOperations.IndexOfOrdinal(segment, '}', i + 1);
                     var key = segment.Substring(i + 1, end - i - 1);
                     var optional = key.EndsWith("?", StringComparison.Ordinal);
 

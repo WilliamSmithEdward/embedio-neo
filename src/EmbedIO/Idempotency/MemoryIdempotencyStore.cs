@@ -11,7 +11,7 @@ namespace EmbedIO.Idempotency
     public sealed class MemoryIdempotencyStore : IIdempotencyStore
     {
         private readonly object _gate = new();
-        private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Entry> _entries = [with(StringComparer.Ordinal)];
         private readonly int _maxEntries;
         private readonly long _maxBytes;
         private readonly int _maxEntryBytes;

@@ -42,17 +42,17 @@ dotnet tool install SharpFuzz.CommandLine --version 2.3.0 --tool-path $tools 2>&
 if ($LASTEXITCODE) { throw 'Instrumenter installation failed.' }
 
 $quicHost = Join-Path $publish 'EmbedIO.Quic.Development.dll'
-$quicHostOrdinary = Join-Path $repo 'test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll'
+$quicHostOrdinary = Join-Path $repo 'test/EmbedIO.Quic/bin/Release/net11.0/EmbedIO.Quic.Development.dll'
 $quicHostHash = (Get-FileHash $quicHost).Hash
 $quicHostOrdinaryHash = (Get-FileHash $quicHostOrdinary).Hash
 $assembly = Join-Path $publish 'EmbedIO.dll'
-$ordinaryAssembly = Join-Path $repo 'src/EmbedIO/bin/Release/net10.0/EmbedIO.dll'
+$ordinaryAssembly = Join-Path $repo 'src/EmbedIO/bin/Release/net11.0/EmbedIO.dll'
 $ordinaryHash = (Get-FileHash $ordinaryAssembly).Hash
 $originalHash = (Get-FileHash $assembly).Hash
 $priorRollForward = $env:DOTNET_ROLL_FORWARD
 $priorPrintTypes = $env:SHARPFUZZ_PRINT_INSTRUMENTED_TYPES
 try {
-    # The instrumenter targets net8; the repository pins and installs net10.
+    # The instrumenter targets net8; the repository pins and installs net11.
     $env:DOTNET_ROLL_FORWARD = 'Major'
     $env:SHARPFUZZ_PRINT_INSTRUMENTED_TYPES = '1'
     & (Join-Path $tools 'sharpfuzz') $assembly EmbedIO.Utilities.UrlPath EmbedIO.Utilities.UrlEncodedDataParser EmbedIO.MultipartReader EmbedIO.Quic EmbedIO.Net.Internal.Http2.Hpack EmbedIO.Net.Internal.Http2.PrefixInteger EmbedIO.Net.Internal.Http3 EmbedIO.Net.Internal.WebTransport EmbedIO.Net.Internal.HttpCapsuleTransport |

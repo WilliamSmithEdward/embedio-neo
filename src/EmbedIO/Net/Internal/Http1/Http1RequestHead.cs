@@ -21,7 +21,7 @@ namespace EmbedIO.Net.Internal
         internal string? ReadLine(string line)
         {
             var methodEnd = StringOperations.IndexOfOrdinal(line, ' ');
-            var targetEnd = methodEnd < 0 ? -1 : line.IndexOf(' ', methodEnd + 1);
+            var targetEnd = methodEnd < 0 ? -1 : StringOperations.IndexOfOrdinal(line, ' ', methodEnd + 1);
 
             if (methodEnd < 1 || targetEnd <= methodEnd + 1 || line.Length - targetEnd != 9)
                 return "Invalid request line.";
@@ -166,11 +166,11 @@ namespace EmbedIO.Net.Internal
 
             if (connect)
             {
-                var portStart = Target.LastIndexOf(':');
+                var portStart = StringOperations.LastIndexOfOrdinal(Target, ':');
 
                 if (
                     portStart <= 0
-                    || portStart <= Target.LastIndexOf(']')
+                    || portStart <= StringOperations.LastIndexOfOrdinal(Target, ']')
                     || portStart == Target.Length - 1
                     || !HttpRequestFraming.IsValidHost(Target)
                     || !Uri.TryCreate("http://" + Target + "/", UriKind.Absolute, out var destination)
@@ -225,9 +225,10 @@ namespace EmbedIO.Net.Internal
 
             if (string.IsNullOrEmpty(authority)) authority = absolute?.Host ?? local.ToString();
 
-            var port = authority.LastIndexOf(':');
+            var port = StringOperations.LastIndexOfOrdinal(authority, ':');
 
-            if (port >= 0 && port > authority.LastIndexOf(']')) authority = authority.Substring(0, port);
+            if (port >= 0 && port > StringOperations.LastIndexOfOrdinal(authority, ']'))
+                authority = authority.Substring(0, port);
 
             var address = (secure ? "https" : "http") + "://" + authority + ":" + local.Port + path;
 

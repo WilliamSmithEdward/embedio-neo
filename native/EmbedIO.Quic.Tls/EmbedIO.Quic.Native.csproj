@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <PackageId>EmbedIO-Neo.Quic.Native</PackageId>
     <Description>Private TLS runtime assets for the EmbedIO.Quic managed transport engine.</Description>
     <Authors>William Smith; OpenSSL contributors</Authors>

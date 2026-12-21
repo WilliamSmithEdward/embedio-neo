@@ -14,7 +14,7 @@ and personal information from logs and examples.
 - EmbedIO-Neo commit or package version:
 - Operating system:
 - `dotnet --info`:
-- Library target framework (.NET Standard 2.0 or .NET 10):
+- Library target framework (.NET Standard 2.0 or .NET 11):
 - Listener (EmbedIO or Microsoft):
 
 ## Validation

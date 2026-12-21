@@ -63,7 +63,7 @@ jobs:
           probe=test/EmbedIO.Http1ClosureProbe/EmbedIO.Http1ClosureProbe.csproj
           dotnet restore "$probe" --locked-mode
           dotnet run --project "$probe" -c Release --no-restore \
-            -p:CorePath="$root/src/EmbedIO/bin/Release/net10.0/EmbedIO.dll" | tee "$results/current-public.log"
+            -p:CorePath="$root/src/EmbedIO/bin/Release/net11.0/EmbedIO.dll" | tee "$results/current-public.log"
           dotnet run --project "$probe" -c Release --no-restore \
             -p:CorePath="$root/src/EmbedIO/bin/Release/netstandard2.0/EmbedIO.dll" | tee "$results/legacy-public.log"
           package="$results/embedio-neo.1.0.3.nupkg"
@@ -78,7 +78,7 @@ jobs:
           dotnet restore "$results/main/src/EmbedIO/EmbedIO.csproj" --locked-mode
           dotnet build "$results/main/src/EmbedIO/EmbedIO.csproj" -c Release --no-restore
           dotnet run --project "$probe" -c Release --no-restore \
-            -p:CorePath="$root/$results/main/src/EmbedIO/bin/Release/net10.0/EmbedIO.dll" | tee "$results/main-public.log"
+            -p:CorePath="$root/$results/main/src/EmbedIO/bin/Release/net11.0/EmbedIO.dll" | tee "$results/main-public.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

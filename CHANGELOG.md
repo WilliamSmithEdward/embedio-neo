@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Replaced the `net10.0` target framework with `net11.0` across the core and
+  companion libraries (`netstandard2.0;net11.0`), `EmbedIO.Cli`,
+  `EmbedIO.Quic`, `EmbedIO.Quic.Native`, and test projects (owner-approved
+  2026-12-21; targets the next major release `3.0.0`, unreleased). Consumers on
+  `net10.0` must upgrade to `net11.0` to continue receiving the modern asset
+  (HTTP/3, HTTP/2 over TLS/ALPN, Brotli, telemetry, SNI certificate selection,
+  and Native AOT) or remain on `2.20.0`. See
+  [Migrating from EmbedIO-Neo v2 to v3](docs/compatibility/neo-v2-to-v3.md).
+
+### Changed
+
+- Moved `<LangVersion>` to `15.0` and `<AnalysisLevel>` to `11.0` in
+  `Directory.Build.props` while retaining `Microsoft.CodeAnalysis.CSharp 4.8.0`
+  in `EmbedIO.Generators` for broad consumer SDK compatibility.
+- Updated `Microsoft.Bcl.Cryptography` from `10.0.16` to `11.0.1` and
+  `NUnit.Analyzers` from `4.15.0` to `4.16.0` in `Directory.Packages.props`.
+- Resolved .NET 11 and C# 15 analyzer diagnostics across source and tests
+  (`CA1307`, `CA1830`, `IDE0028` collection expression arguments, and
+  `NET10_0_OR_GREATER` conditional guards), and replaced the `Json.cs`
+  `CA2263` compatibility suppression with `JsonSerializerOptions.GetTypeInfo<T>()`.
+
+### Maintenance
+
+- Updated pinned .NET SDK to `11.0.101` (runtime `11.0.1`), digest-pinned
+  `.NET 11.0.101` container images (`resolute` and `alpine3.24-aot`), MAUI
+  test fixtures to `Microsoft.Maui.Controls 11.0.20` and workload set
+  `11.0.101.1` (Xcode `27.2` on `xcode-27`), and refreshed hash-pinned Python
+  validation dependencies (`aioquic 1.10.0`, `certifi 2026.11.20`,
+  `cryptography 51.0.1`, `hyperframe 6.2.1`, `maturin 1.16.0`, `pycparser 3.12`,
+  `pylsqpack 1.2.0`, `pyopenssl 26.5.1`, and OpenAPI validator transitive pins).
+
 ## [2.20.0] - 2026-12-10
 
 Minor release adding opt-in WebTransport datagram queueing and congestion-floor

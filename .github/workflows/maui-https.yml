@@ -37,10 +37,10 @@ jobs:
     name: MAUI HTTPS (${{ matrix.platform }})
     strategy:
       fail-fast: false
-      # The iOS leg (macos-26, workload maui-ios) is present only when the caller
+      # The iOS leg (xcode-27, workload maui-ios) is present only when the caller
       # sets include-ios, so an unrequested platform is absent from the job list
       # rather than present and skipped. The other three legs never change.
-      matrix: ${{ fromJSON(inputs.include-ios && '{"include":[{"platform":"windows","os":"windows-2025","workload":"maui-windows"},{"platform":"ios","os":"macos-26","workload":"maui-ios"},{"platform":"maccatalyst","os":"macos-26","workload":"maui-maccatalyst"},{"platform":"android","os":"ubuntu-24.04","workload":"maui-android"}]}' || '{"include":[{"platform":"windows","os":"windows-2025","workload":"maui-windows"},{"platform":"maccatalyst","os":"macos-26","workload":"maui-maccatalyst"},{"platform":"android","os":"ubuntu-24.04","workload":"maui-android"}]}') }}
+      matrix: ${{ fromJSON(inputs.include-ios && '{"include":[{"platform":"windows","os":"windows-2025","workload":"maui-windows"},{"platform":"ios","os":"xcode-27","workload":"maui-ios"},{"platform":"maccatalyst","os":"xcode-27","workload":"maui-maccatalyst"},{"platform":"android","os":"ubuntu-24.04","workload":"maui-android"}]}' || '{"include":[{"platform":"windows","os":"windows-2025","workload":"maui-windows"},{"platform":"maccatalyst","os":"xcode-27","workload":"maui-maccatalyst"},{"platform":"android","os":"ubuntu-24.04","workload":"maui-android"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:

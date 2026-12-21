@@ -217,7 +217,7 @@ jobs:
             !TestResults/quic-hardened-validation/self-contained/
           if-no-files-found: error
 
-  # .NET 10's own floors are glibc 2.27 and musl 1.2.3. The consumers are built and checked
+  # .NET 11's own floors are glibc 2.27 and musl 1.2.3. The consumers are built and checked
   # on the runner's RID, then run in a container of that floor while the independent peer
   # stays on the host (#524).
   floor:

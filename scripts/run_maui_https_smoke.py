@@ -193,7 +193,7 @@ try:
                "Import-Certificate -FilePath '" + str(CERTS / 'https-test-root.cer').replace("'", "''")
                + "' -CertStoreLocation Cert:\\LocalMachine\\Root -ErrorAction Stop | Out-Null")
         trust_installed = True
-        app = unique('net10.0-windows10.0.19041.0/win-x64/EmbedIO.MauiHttpsSmoke.exe')
+        app = unique('net11.0-windows10.0.19041.0/win-x64/EmbedIO.MauiHttpsSmoke.exe')
         process_log = (ROOT / 'app.log').open('w', encoding='utf-8')
         environment = dict(os.environ, EMBEDIO_HTTPS_RESULTS=str(ROOT.resolve()))
         process = subprocess.Popen([str(app)], stdout=process_log, stderr=subprocess.STDOUT,
@@ -203,14 +203,14 @@ try:
         simulator = state['id']
         wait_for_ios_boot(state)
         invoke('xcrun', 'simctl', 'keychain', simulator, 'add-root-cert', str(CERTS / 'https-test-root.cer'))
-        app = unique('net10.0-ios/iossimulator-arm64/*.app')
+        app = unique('net11.0-ios/iossimulator-arm64/*.app')
         invoke('xcrun', 'simctl', 'install', simulator, str(app))
         invoke('xcrun', 'simctl', 'launch', simulator, PACKAGE)
     elif args.platform == 'maccatalyst':
         invoke('sudo', 'security', 'add-trusted-cert', '-d', '-r', 'trustRoot',
                '-k', '/Library/Keychains/System.keychain', str(CERTS / 'https-test-root.cer'))
         trust_installed = True
-        app = unique('net10.0-maccatalyst/maccatalyst-arm64/*.app')
+        app = unique('net11.0-maccatalyst/maccatalyst-arm64/*.app')
         invoke('codesign', '--verify', '--deep', '--strict', str(app))
         inspection = subprocess.run(['codesign', '-d', '--entitlements', ':-', str(app)],
                                     capture_output=True, check=True, timeout=120)
@@ -229,7 +229,7 @@ try:
                 raise RuntimeError('Android emulator did not boot.')
             time.sleep(1)
         invoke(adb, 'shell', 'input', 'keyevent', '82')
-        app = unique('net10.0-android/android-x64/*-Signed.apk')
+        app = unique('net11.0-android/android-x64/*-Signed.apk')
         invoke(adb, 'install', '-r', str(app), timeout=180)
         invoke(adb, 'forward', f'tcp:{PORT}', f'tcp:{PORT}')
         invoke(adb, 'shell', 'am', 'start', '-n', PACKAGE + '/.MainActivity')

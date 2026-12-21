@@ -9,7 +9,7 @@ namespace EmbedIO.Files
         internal class Section
         {
             private readonly object _syncRoot = new();
-            private readonly Dictionary<string, FileCacheItem> _items = new(StringComparer.Ordinal);
+            private readonly Dictionary<string, FileCacheItem> _items = [with(StringComparer.Ordinal)];
             private long _totalSize;
             private string? _oldestKey;
             private string? _newestKey;

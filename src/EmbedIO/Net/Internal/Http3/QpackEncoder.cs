@@ -9,7 +9,7 @@ namespace EmbedIO.Net.Internal.Http3
     internal static partial class QpackEncoder
     {
         private static readonly Dictionary<(string Name, string Value), int> Exact = [];
-        private static readonly Dictionary<string, int> Names = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> Names = [with(StringComparer.Ordinal)];
 
         static QpackEncoder()
         {

@@ -627,7 +627,7 @@ namespace EmbedIO.Net.Internal.Http3
                 if (uri.Scheme != Uri.UriSchemeHttps) return false;
 
                 var path = WebUtility.UrlDecode(uri.AbsolutePath);
-                var slash = path.EndsWith('/') ? path : path + "/";
+                var slash = path.EndsWith('/', StringComparison.Ordinal) ? path : path + "/";
                 return prefixes.Any(
                     prefix => prefix.Port == local.Port
                         && (prefix.Host is "*"

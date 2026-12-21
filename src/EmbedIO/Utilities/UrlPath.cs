@@ -304,7 +304,7 @@ namespace EmbedIO.Utilities
 
             while (position < length)
             {
-                var slashPosition = requestPath.IndexOf('/', position);
+                var slashPosition = EmbedIO.Internal.StringOperations.IndexOfOrdinal(requestPath, '/', position);
 
                 if (slashPosition < 0)
                 {

@@ -136,7 +136,7 @@
       }
     },
     ".NETFramework,Version=v4.7.2/win-x86": {},
-    "net10.0": {
+    "net11.0": {
       "Unosquare.Swan.Lite": {
         "type": "Direct",
         "requested": "[3.1.0, )",
@@ -165,6 +165,6 @@
         }
       }
     },
-    "net10.0/win-x86": {}
+    "net11.0/win-x86": {}
   }
 }

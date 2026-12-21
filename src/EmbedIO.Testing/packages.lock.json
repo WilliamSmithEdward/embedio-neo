@@ -117,7 +117,7 @@
         }
       }
     },
-    "net10.0": {
+    "net11.0": {
       "EmbedIO-Neo": {
         "type": "Project",
         "dependencies": {

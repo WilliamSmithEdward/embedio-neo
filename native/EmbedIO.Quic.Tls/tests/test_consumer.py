@@ -38,14 +38,14 @@ class ConsumerTests(unittest.TestCase):
                 elif change == "edge":
                     candidate["EmbedIO-Neo"]["dependencies"] = {}
                 lock = Path(temporary) / "packages.lock.json"
-                dependencies = {} if change == "empty" else {"net10.0": candidate}
+                dependencies = {} if change == "empty" else {"net11.0": candidate}
                 if change in ("rid-valid", "rid-direct", "rid-version"):
                     runtime = copy.deepcopy(candidate["EmbedIO-Neo.Quic.Native"])
                     if change == "rid-direct":
                         runtime["type"] = "Direct"
                     elif change == "rid-version":
                         runtime["resolved"] = "2.15.0"
-                    dependencies["net10.0/linux-x64"] = {"EmbedIO-Neo.Quic.Native": runtime}
+                    dependencies["net11.0/linux-x64"] = {"EmbedIO-Neo.Quic.Native": runtime}
                 lock.write_text(json.dumps({"dependencies": dependencies}), encoding="utf-8")
                 if change in (None, "rid-valid"):
                     module.verify_transitive_runtime(lock, "2.16.0")

@@ -336,7 +336,7 @@ namespace EmbedIO.Quic
                 && headers.GetValueOrDefault(":path") == "/echo"
                 && headers.GetValueOrDefault("origin") == "https://localhost"
                 && headers.Keys
-                    .Where(k => k.StartsWith(':'))
+                    .Where(k => k.StartsWith(':', StringComparison.Ordinal))
                     .All(k => k is ":method" or ":protocol" or ":scheme" or ":authority" or ":path");
             var registry = _registry ?? throw new InvalidOperationException("Missing SETTINGS.");
             var authorized = valid && _authorize(headers);

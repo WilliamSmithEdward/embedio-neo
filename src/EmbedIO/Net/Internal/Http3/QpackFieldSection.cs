@@ -63,7 +63,7 @@ namespace EmbedIO.Net.Internal.Http3
         // Called while the table lock is held, so eviction cannot interleave with decoding.
         internal HpackField[] DecodeEntries()
         {
-            var fields = t_fields ?? new List<HpackField>(16);
+            var fields = t_fields ?? [with(16)];
             t_fields = null;
 
             try

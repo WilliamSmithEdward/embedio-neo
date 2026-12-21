@@ -32,8 +32,8 @@ do not have to mirror namespaces.
 See [Source layout](docs/project/source-layout.md) for source folder responsibilities
 and partial-file naming conventions.
 
-The core library, test helpers, and JsonServer target .NET Standard 2.0 and .NET 10.
-The tests target .NET 10.
+The core library, test helpers, and JsonServer target .NET Standard 2.0 and .NET 11.
+The tests target .NET 11.
 
 The full regression suite has a 12-minute scheduling budget on all three desktop
 platforms. These host-wide deadlines do not replace individual test assertions or
@@ -61,7 +61,7 @@ Install the .NET SDK version that `global.json` pins exactly (`rollForward`
 silently). The pin is exact because the lock files record the SDK's implicit
 packages, so every machine must restore with the same SDK. The trade-off is a
 local one: you need that SDK installed, from the
-[.NET downloads](https://dotnet.microsoft.com/download/dotnet/10.0) or with the
+[.NET downloads](https://dotnet.microsoft.com/download/dotnet/11.0) or with the
 `dotnet-install` script and `--version <pin>`, and after the pin moves `dotnet`
 refuses to work in the checkout until you install the new one.
 
@@ -77,7 +77,7 @@ waits out a one-week cooldown unless Microsoft marks the release as a security
 release. In separate pull requests it moves the MAUI workload `--version` to the
 newest workload set for the pinned SDK patch (the set decides the mobile apps'
 Mono runtime and their Apple and Android packs), and any SDK image that still
-lags `global.json`. A set whose Apple packs need an Xcode the `macos-26` image
+lags `global.json`. A set whose Apple packs need an Xcode the `xcode-27` image
 does not list yet waits until it does, and its pull request then also moves the
 Xcode and the Apple lock targets. Workload-set pull requests open as drafts
 labelled `needs owner decision` and wait for the owner.
@@ -163,7 +163,7 @@ plus setup fits: CI 38479185526 finished all 6,056 macOS cases one
 second before a 15-minute job limit cancelled it (approved 2026-10-13).
 
 CI also runs test-only MAUI Mac Catalyst and Android apps outside the ordinary
-solution and shipped packages. The Android fixture uses the pinned .NET 10 SDK,
+solution and shipped packages. The Android fixture uses the pinned .NET 11 SDK,
 MAUI workload, locked packages, and an Android 10/API 29 emulator; the job runs
 on pushes to `main` and manual dispatches, and `CI passed` expects it skipped on
 pull requests. Run it independently with
@@ -312,7 +312,7 @@ tools separate from shipped runtime dependencies. Do not replace dependencies
 by copying their public types into a different assembly and claiming binary
 compatibility.
 
-SWAN has been fully removed with William's explicit approval. Built-in .NET APIs and local helpers replace its services. The core references the pinned System.Threading.RateLimiting package for the optional limiter integration. The .NET Standard 2.0 asset additionally requires System.Text.Json and its support packages; inspect each package dependency group when upgrading. The .NET 10 core also references the owned asset-only EmbedIO-Neo.Quic.Native package, EmbedIO.Quic's native TLS runtime. See [native runtime preparation](native/EmbedIO.Quic.Tls/README.md) for complete source-matched packaging and source-build test setup. See [MIGRATION.md](docs/compatibility/migration.md) for the approved breaking changes.
+SWAN has been fully removed with William's explicit approval. Built-in .NET APIs and local helpers replace its services. The core references the pinned System.Threading.RateLimiting package for the optional limiter integration. The .NET Standard 2.0 asset additionally requires System.Text.Json and its support packages; inspect each package dependency group when upgrading. The .NET 11 core also references the owned asset-only EmbedIO-Neo.Quic.Native package, EmbedIO.Quic's native TLS runtime. See [native runtime preparation](native/EmbedIO.Quic.Tls/README.md) for complete source-matched packaging and source-build test setup. See [MIGRATION.md](docs/compatibility/migration.md) and [v2-to-v3 migration](docs/compatibility/neo-v2-to-v3.md) for the approved breaking changes.
 
 The unused Nullable polyfill and legacy FxCop package have been removed. SDK
 analyzers and EditorConfig-based style checks replace StyleCop. Builds treat warnings
@@ -371,7 +371,7 @@ improvement is claimed without a benchmark.
 
 ## CLI integration
 
-The CLI is maintained in `src/EmbedIO.Cli` in this solution, targeting .NET 10
+The CLI is maintained in `src/EmbedIO.Cli` in this solution, targeting .NET 11
 and referencing the local core without new runtime packages. Its command contract,
 upstream provenance, local packaging, and approved plugin migration are documented
 in [CLI.md](docs/guides/cli.md). `test/EmbedIO.Cli.TestPlugin` is an unpackaged fixture used

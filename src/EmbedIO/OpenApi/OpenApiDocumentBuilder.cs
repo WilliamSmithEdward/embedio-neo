@@ -402,8 +402,8 @@ namespace EmbedIO.OpenApi
             private const string FromServicesAttributeName = "EmbedIO.DependencyInjection.FromServicesAttribute";
             private readonly JsonSerializerOptions _options;
             private readonly Dictionary<Type, string> _schemaNames = [];
-            private readonly HashSet<string> _operationIds = new(StringComparer.Ordinal);
-            private readonly Dictionary<string, string> _pathTemplates = new(StringComparer.Ordinal);
+            private readonly HashSet<string> _operationIds = [with(StringComparer.Ordinal)];
+            private readonly Dictionary<string, string> _pathTemplates = [with(StringComparer.Ordinal)];
 
             internal DocumentWriter(JsonSerializerOptions options) => _options = options;
 
@@ -1819,8 +1819,8 @@ namespace EmbedIO.OpenApi
 
                 while (position < route.Length)
                 {
-                    var open = route.IndexOf('{', position);
-                    var close = open < 0 ? -1 : route.IndexOf('}', open);
+                    var open = EmbedIO.Internal.StringOperations.IndexOfOrdinal(route, '{', position);
+                    var close = open < 0 ? -1 : EmbedIO.Internal.StringOperations.IndexOfOrdinal(route, '}', open);
 
                     if (open < 0 || close < 0)
                     {

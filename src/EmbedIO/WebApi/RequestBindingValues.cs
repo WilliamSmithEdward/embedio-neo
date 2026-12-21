@@ -21,9 +21,7 @@ namespace EmbedIO.WebApi
         private int _bytes;
 
         internal RequestBindingValues(bool cookies = false) =>
-            _values = new Dictionary<string, List<string>>(
-                cookies ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase
-            );
+            _values = [with(cookies ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase)];
 
         internal IEnumerable<string> Names => _values.Keys;
 

@@ -1,5 +1,5 @@
-# The oldest musl .NET 10 supports: 1.2.3, from Alpine 3.17
-# (release-notes/10.0/supported-os.md in dotnet/core). Only the OS packages .NET
+# The oldest musl .NET 11 supports: 1.2.3, from Alpine 3.17
+# (release-notes/11.0/supported-os.md in dotnet/core). Only the OS packages .NET
 # needs are installed; the base image already has libssl3. validate_floor.py mounts
 # the .NET runtime that built the consumers. This floor is deliberately fixed and
 # outside Dependabot: move it when .NET's own musl floor moves, and pin the new base

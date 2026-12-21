@@ -47,7 +47,7 @@ namespace EmbedIO.Files.Internal
             // A listing requested without a trailing slash resolves relative links one level up,
             // so name the directory itself. Links stay relative, which keeps them correct behind
             // a proxy that strips a path prefix.
-            var slash = absolutePath.LastIndexOf('/');
+            var slash = StringOperations.LastIndexOfOrdinal(absolutePath, '/');
             var linkBase = slash < 0 || slash == absolutePath.Length - 1
                 ? string.Empty
                 : "./" + WebUtility.HtmlEncode(absolutePath.Substring(slash + 1)) + "/";

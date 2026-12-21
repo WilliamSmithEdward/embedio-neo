@@ -9,7 +9,7 @@ namespace EmbedIO.Sessions
     {
         private class SessionImpl(string id, TimeSpan duration) : ISession
         {
-            private readonly Dictionary<string, object> _data = new(Session.KeyComparer);
+            private readonly Dictionary<string, object> _data = [with(Session.KeyComparer)];
             private int _usageCount = 1;
 
             public string Id { get; } = Validate.NotNullOrEmpty(nameof(id), id);

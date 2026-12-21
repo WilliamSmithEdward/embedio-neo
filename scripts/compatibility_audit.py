@@ -221,14 +221,14 @@ def main():
                 ["dotnet", "list", str(project), "package", "--no-restore", "--vulnerable", "--include-transitive", "--format", "json"],
                 [sys.executable, str(ROOT / "scripts" / "security" / "nuget_audit.py"), str(results / f"{variant}-audit.json")],
                 ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-p:UseSharedCompilation=false"],
-                ["dotnet", str(project.parent / "bin" / "Release" / "net10.0" / (variant + ".dll")), str(results / (variant + ".json"))],
+                ["dotnet", str(project.parent / "bin" / "Release" / "net11.0" / (variant + ".dll")), str(results / (variant + ".json"))],
             ]
             for stage, command in zip(("restore", "audit", "audit-check", "build", "run"), commands):
                 extension = "json" if stage == "audit" else "log"
                 with (results / f"{variant}-{stage}.{extension}").open("w", encoding="utf-8") as log:
                     subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
         reports[variant] = read(results / (variant + ".json"))
-    expected_frameworks = {"Upstream": ".NETStandard,Version=v2.0", "Neo": ".NETCoreApp,Version=v10.0", "NeoStandard": ".NETStandard,Version=v2.0"}
+    expected_frameworks = {"Upstream": ".NETStandard,Version=v2.0", "Neo": ".NETCoreApp,Version=v11.0", "NeoStandard": ".NETStandard,Version=v2.0"}
     if any(report["targetFramework"] != expected_frameworks[variant] for variant, report in reports.items()):
         raise RuntimeError("Incorrect assembly target was tested")
     if not reports["Upstream"]["assembly"].startswith("EmbedIO, Version=3.5.2.0,"):

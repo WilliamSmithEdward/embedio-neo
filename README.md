@@ -20,6 +20,8 @@ files and WebSockets to desktop apps, local tools and services.
 Upgrading? Coming from the original EmbedIO 3.x, start with the
 [upgrade checklist](https://github.com/WilliamSmithEdward/embedio-neo/blob/main/docs/compatibility/upgrading-from-embedio-3.md). Already on
 EmbedIO-Neo v1, read the [v1-to-v2 migration guide](https://github.com/WilliamSmithEdward/embedio-neo/blob/main/docs/compatibility/neo-v1-to-v2.md).
+Tracking the unreleased `.NET 11` target roll for v3, read the
+[v2-to-v3 migration guide](https://github.com/WilliamSmithEdward/embedio-neo/blob/main/docs/compatibility/neo-v2-to-v3.md).
 
 ## Overview
 
@@ -42,12 +44,14 @@ modular request pipeline.
 | Capability | Support |
 | --- | --- |
 | HTTP/1.1 | Default TCP listener; HTTP and HTTPS. |
-| HTTP/2 | Cleartext prior knowledge and HTTPS with ALPN. TLS negotiation requires the .NET 10 asset. |
+| HTTP/2 | Cleartext prior knowledge and HTTPS with ALPN. TLS negotiation requires the modern .NET asset (`net11.0` on `main`; `net10.0` in published `2.20.0`). |
 | HTTP/3 | HTTPS over QUIC/UDP. |
 | Combined hosting | HTTP/1.1 and HTTP/2 over TCP alongside HTTP/3 over UDP on the same HTTPS endpoint. |
 | WebSockets | HTTP/1.1 upgrade and negotiated extended CONNECT on modern transports. |
 
-The library targets **.NET 10** and **.NET Standard 2.0**. Windows, Linux and macOS
+Current `main` source targets **.NET 11** and **.NET Standard 2.0** (upcoming v3
+major release, unreleased; published NuGet `2.20.0` targets **.NET 10** and
+**.NET Standard 2.0**). Windows, Linux and macOS
 have desktop regression coverage. The retained .NET Standard asset has separate
 compatibility evidence; it does not provide HTTP/3 or establish support for every
 older runtime. Mobile and sandboxed applications need their platform-specific

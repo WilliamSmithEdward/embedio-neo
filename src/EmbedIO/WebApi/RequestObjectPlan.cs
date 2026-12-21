@@ -28,7 +28,7 @@ namespace EmbedIO.WebApi
             if (_members.Length == 0 || _members.Length > RequestBindingValues.MaxFields)
                 throw new ArgumentException("A request DTO must have 1–128 bindable properties.", nameof(members));
 
-            _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _names = [with(StringComparer.OrdinalIgnoreCase)];
 
             foreach (var member in _members)
                 if (member == null || !_names.Add(member.Name))

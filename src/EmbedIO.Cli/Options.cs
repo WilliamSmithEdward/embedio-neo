@@ -27,7 +27,11 @@ namespace EmbedIO.Cli
                 {
                     if (parts.Length == 2 && parts[1].Length > 0) return parts[1];
 
-                    if (parts.Length == 1 && i + 1 < args.Length && !args[i + 1].StartsWith('-')) return args[++i];
+                    if (
+                        parts.Length == 1
+                        && i + 1 < args.Length
+                        && !args[i + 1].StartsWith('-', StringComparison.Ordinal)
+                    ) return args[++i];
 
                     throw new ArgumentException($"Missing value for {name}.");
                 }

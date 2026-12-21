@@ -146,7 +146,7 @@ namespace EmbedIO.Utilities
 
             while (true)
             {
-                var comma = header.IndexOf(',', position);
+                var comma = EmbedIO.Internal.StringOperations.IndexOfOrdinal(header, ',', position);
                 var end = comma < 0 ? header.Length : comma;
 
                 if (

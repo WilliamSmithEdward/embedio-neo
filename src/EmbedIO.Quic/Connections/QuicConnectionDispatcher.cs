@@ -151,7 +151,7 @@ namespace EmbedIO.Quic
         // Owners that are completing or have completed and are not yet collected. Each is
         // counted before its Completion finishes, so Collect scans only while one may be found.
         private int _uncollected;
-        private readonly Dictionary<string, Entry> _issued = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Entry> _issued = [with(StringComparer.Ordinal)];
         private readonly Dictionary<string, Entry>.AlternateLookup<ReadOnlySpan<char>> _issuedLookup;
         private readonly Dictionary<(IPEndPoint Peer, IPEndPoint? Local, string Id), Entry> _initials = [];
         private readonly Dictionary<(IPEndPoint Peer, IPEndPoint? Local, string Token), Entry> _resets = [];

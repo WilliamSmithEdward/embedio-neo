@@ -35,10 +35,7 @@ namespace EmbedIO.Internal
         {
             var stored = response.Cookies.LastOrDefault(c => ReferenceEquals(c, cookie))
                 ?? response.Cookies.Last(c => c.Equals(cookie));
-            var values = Values.GetValue(
-                response,
-                _ => new Dictionary<Cookie, CookieSameSiteMode>(CookieReferences.Instance)
-            );
+            var values = Values.GetValue(response, _ => [with(CookieReferences.Instance)]);
 
             lock (values) values[stored] = mode;
         }

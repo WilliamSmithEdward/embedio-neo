@@ -22,10 +22,10 @@ spec.loader.exec_module(module)
 
 class PeerWheelTests(unittest.TestCase):
     def wheel(self, path, changes=None):
-        prefix = "cryptography-50.0.2.dist-info/"
-        files = {prefix + "METADATA": b"Name: cryptography\nVersion: 50.0.2\n",
+        prefix = "cryptography-51.0.1.dist-info/"
+        files = {prefix + "METADATA": b"Name: cryptography\nVersion: 51.0.1\n",
                  prefix + "WHEEL": b"Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: cp39-abi3-macosx_15_0_x86_64\n",
-                 "cryptography/__init__.py": b'__version__ = "50.0.2"\n',
+                 "cryptography/__init__.py": b'__version__ = "51.0.1"\n',
                  "cryptography/hazmat/bindings/_rust.abi3.so": b"native fixture"}
         files.update({prefix + "licenses/" + name: name.encode() for name in ("LICENSE", "LICENSE.APACHE", "LICENSE.BSD")})
         files.update(changes or {})
@@ -88,10 +88,10 @@ class PeerWheelTests(unittest.TestCase):
             for name, data in original.items():
                 if not name.endswith("/RECORD"):
                     self.assertEqual(licensed[name], data)
-            self.assertEqual(licensed["cryptography-50.0.2.dist-info/licenses/OpenSSL-LICENSE.txt"], b"linked license")
+            self.assertEqual(licensed["cryptography-51.0.1.dist-info/licenses/OpenSSL-LICENSE.txt"], b"linked license")
 
     def test_wheel_rejects_version_path_and_missing_license(self):
-        for change in ({"cryptography-50.0.2.dist-info/METADATA": b"Name: cryptography\nVersion: 49.0.0\n"},
+        for change in ({"cryptography-51.0.1.dist-info/METADATA": b"Name: cryptography\nVersion: 49.0.0\n"},
                        {"../escaped.py": b"escape"}, {"cryptography/../escaped.py": b"escape"},
                        {"/tmp/escaped.py": b"escape"}, {"cryptography\\escaped.py": b"escape"},
                        {"foreign/__init__.py": b"foreign"}):
@@ -112,7 +112,7 @@ class PeerWheelTests(unittest.TestCase):
                 module.wheel_contents(wheel)
 
     def test_wheel_rejects_payload_and_record_changes(self):
-        for target in ("cryptography/__init__.py", "cryptography-50.0.2.dist-info/RECORD"):
+        for target in ("cryptography/__init__.py", "cryptography-51.0.1.dist-info/RECORD"):
             with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary:
                 wheel = Path(temporary) / "test.whl"
                 files = self.wheel(wheel)
@@ -124,11 +124,11 @@ class PeerWheelTests(unittest.TestCase):
                     module.wheel_contents(wheel)
 
     def test_source_archive_paths_links_and_duplicates(self):
-        for name, kind in (("cryptography-50.0.2/src/test.py", tarfile.REGTYPE),
-                           ("cryptography-50.0.2/../escape", tarfile.REGTYPE),
+        for name, kind in (("cryptography-51.0.1/src/test.py", tarfile.REGTYPE),
+                           ("cryptography-51.0.1/../escape", tarfile.REGTYPE),
                            ("other/src/test.py", tarfile.REGTYPE),
-                           ("cryptography-50.0.2/link", tarfile.SYMTYPE),
-                           ("cryptography-50.0.2/link", tarfile.LNKTYPE)):
+                           ("cryptography-51.0.1/link", tarfile.SYMTYPE),
+                           ("cryptography-51.0.1/link", tarfile.LNKTYPE)):
             with self.subTest(name=name, kind=kind), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 archive = root / "source.tar.gz"
@@ -140,7 +140,7 @@ class PeerWheelTests(unittest.TestCase):
                     bundle.addfile(entry, io.BytesIO(b"test") if entry.size else None)
                 output = root / "output"
                 output.mkdir()
-                if name == "cryptography-50.0.2/src/test.py":
+                if name == "cryptography-51.0.1/src/test.py":
                     module.extract(archive, output)
                     self.assertEqual((output / name).read_bytes(), b"test")
                 else:
@@ -152,7 +152,7 @@ class PeerWheelTests(unittest.TestCase):
             archive = root / "source.tar.gz"
             with tarfile.open(archive, "w:gz") as bundle:
                 for _ in range(2):
-                    bundle.addfile(tarfile.TarInfo("cryptography-50.0.2/repeated"), io.BytesIO())
+                    bundle.addfile(tarfile.TarInfo("cryptography-51.0.1/repeated"), io.BytesIO())
             with self.assertRaises(ValueError):
                 module.extract(archive, root / "output")
 
@@ -163,7 +163,7 @@ class PeerWheelTests(unittest.TestCase):
             self.wheel(original)
             output = root / "artifact"
             output.mkdir()
-            wheel = output / "cryptography-50.0.2-cp39-abi3-macosx_15_0_x86_64.whl"
+            wheel = output / "cryptography-51.0.1-cp39-abi3-macosx_15_0_x86_64.whl"
             module.add_license(original, wheel, (ROOT / "OpenSSL-LICENSE.txt").read_bytes())
             receipt = {"schemaVersion": 1, "sourceCommit": "a" * 40, "cryptographyVersion": module.VERSION,
                        "sourceUrl": module.URL, "sourceArchiveSha256": module.ARCHIVE_SHA256, "rustVersion": module.RUST,
@@ -195,7 +195,7 @@ class PeerWheelTests(unittest.TestCase):
             self.wheel(original)
             output = root / "artifact"
             output.mkdir()
-            wheel = output / "cryptography-50.0.2-cp39-abi3-macosx_15_0_x86_64.whl"
+            wheel = output / "cryptography-51.0.1-cp39-abi3-macosx_15_0_x86_64.whl"
             module.add_license(original, wheel, (ROOT / "OpenSSL-LICENSE.txt").read_bytes())
             native_receipt = json.dumps({"opensslVersion": module.pins.VERSION}).encode()
             receipt = {"schemaVersion": 1, "sourceCommit": "a" * 40, "cryptographyVersion": module.VERSION,

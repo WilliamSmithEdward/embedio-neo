@@ -77,7 +77,7 @@ def inspect_linux(header, segments, dynamic, versions, exports, architecture, re
         minimum = ".".join(str(part) for part in required)
         rid = "linux-" + architecture
         if requested:
-            require(required <= (2, 27, 0), "Native asset requires a newer glibc than .NET 10's portable baseline")
+            require(required <= (2, 27, 0), "Native asset requires a newer glibc than .NET 11's portable baseline")
     require(requested is None or requested == rid, "Requested RID differs from the actual native asset")
     exports_match(exports)
     return {"format": "ELF64", "runtimeIdentifier": rid, "dependencies": sorted(needed),

@@ -19,10 +19,7 @@ namespace EmbedIO.Authorization
         private readonly bool _snapshot;
 
         /// <summary>Creates an empty policy configuration.</summary>
-        public AuthorizationOptions() =>
-            _policies = new Dictionary<string, Func<IHttpContext, CancellationToken, Task<bool>>>(
-                StringComparer.Ordinal
-            );
+        public AuthorizationOptions() => _policies = [with(StringComparer.Ordinal)];
 
         private AuthorizationOptions(AuthorizationOptions source)
         {

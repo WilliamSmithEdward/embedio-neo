@@ -61,7 +61,7 @@ namespace EmbedIO.Tests
             var start = 0;
             while (true)
             {
-                var separator = contentType.IndexOf(';', start);
+                var separator = contentType.IndexOf(';', start, StringComparison.Ordinal);
                 var part = contentType.Substring(start, (separator < 0 ? contentType.Length : separator) - start).Trim();
                 if (part.StartsWith("charset", StringComparison.OrdinalIgnoreCase)) return AttributeValue(part);
                 if (separator < 0) return null;

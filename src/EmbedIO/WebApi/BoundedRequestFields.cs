@@ -109,11 +109,11 @@ namespace EmbedIO.WebApi
                 if (++pairs > RequestBindingValues.MaxValues)
                     throw RequestBindingValues.Failure(string.Empty, "Too many request values.");
 
-                var end = source.IndexOf('&', position);
+                var end = StringOperations.IndexOfOrdinal(source, '&', position);
 
                 if (end < 0) end = source.Length;
 
-                var equals = source.IndexOf('=', position, end - position);
+                var equals = StringOperations.IndexOfOrdinal(source, '=', position, end - position);
                 var key = Decode(source.Substring(position, (equals < 0 ? end : equals) - position), 128);
                 var value = equals < 0
                     ? string.Empty

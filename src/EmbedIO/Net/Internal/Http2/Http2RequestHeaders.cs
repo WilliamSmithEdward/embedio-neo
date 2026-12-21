@@ -14,7 +14,7 @@ namespace EmbedIO.Net.Internal.Http2
         public string Path { get; private set; } = "";
         public string? Protocol { get; private set; }
         public long? ContentLength { get; private set; }
-        public NameValueCollection Headers { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public NameValueCollection Headers { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
         // Received regular field lines and their summed name and value lengths. Each
         // cookie field counts, although the fields are joined into one Cookie header.
@@ -271,8 +271,8 @@ namespace EmbedIO.Net.Internal.Http2
                 if (ch <= 32 || ch >= 127 || ch == '/' || ch == '\\' || ch == '?' || ch == '#' || ch == '@')
                     throw Invalid(id, "Invalid authority.");
 
-            var colon = value.LastIndexOf(':');
-            var bracket = value.LastIndexOf(']');
+            var colon = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(value, ':');
+            var bracket = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(value, ']');
             var hasPort = colon >= 0 && colon > bracket;
 
             if (requirePort && !hasPort) throw Invalid(id, "CONNECT requires an explicit port.");

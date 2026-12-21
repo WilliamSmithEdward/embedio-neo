@@ -20,7 +20,7 @@ namespace EmbedIO.Tus
             Justification = "The shared implementation targets netstandard2.0, which has no System.Threading.Lock."
         )]
         private readonly object _sync = new();
-        private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Entry> _entries = [with(StringComparer.Ordinal)];
         private readonly FileStream _directoryLock;
         private long _reserved;
         private int _active;

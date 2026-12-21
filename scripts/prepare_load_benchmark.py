@@ -51,14 +51,14 @@ with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
     tar.extractall(source, filter="data")
 core = source / "src/EmbedIO/EmbedIO.csproj"
 run(["dotnet", "restore", str(core), "--locked-mode"], source, "baseline-restore.log")
-run(["dotnet", "build", str(core), "-c", "Release", "-f", "net10.0", "--no-restore", "-p:ContinuousIntegrationBuild=true"], source, "baseline-build.log")
+run(["dotnet", "build", str(core), "-c", "Release", "-f", "net11.0", "--no-restore", "-p:ContinuousIntegrationBuild=true"], source, "baseline-build.log")
 
 runners = out / "runners"
 shutil.rmtree(runners, ignore_errors=True)
-built = ROOT / "test/EmbedIO.LoadBenchmark/bin/Release/net10.0"
+built = ROOT / "test/EmbedIO.LoadBenchmark/bin/Release/net11.0"
 shutil.copytree(built, runners / "candidate")
 shutil.copytree(built, runners / "baseline")
-shutil.copy2(source / "src/EmbedIO/bin/Release/net10.0/EmbedIO.dll", runners / "baseline/EmbedIO.dll")
+shutil.copy2(source / "src/EmbedIO/bin/Release/net11.0/EmbedIO.dll", runners / "baseline/EmbedIO.dll")
 
 manifest = {
     "candidate_commit": candidate_commit,

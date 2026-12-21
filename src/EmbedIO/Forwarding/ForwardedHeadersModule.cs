@@ -150,8 +150,8 @@ namespace EmbedIO.Forwarding
 
         private static (string Host, string? Port) SplitAuthority(string authority)
         {
-            var colon = authority.LastIndexOf(':');
-            return colon > authority.LastIndexOf(']')
+            var colon = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(authority, ':');
+            return colon > EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(authority, ']')
                 ? (authority.Substring(0, colon), authority.Substring(colon + 1))
                 : (authority, null);
         }
