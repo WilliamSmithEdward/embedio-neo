@@ -1,9 +1,13 @@
 name: Prepare the source-matched QUIC runtime package
-description: Stage all six private TLS runtimes and pack their verified bytes
+description: Stage verified private TLS runtimes and pack their verified bytes
 inputs:
   output:
     description: Package output directory relative to the workspace
     required: true
+  include-osx-x64:
+    description: Include the Intel macOS (osx-x64) runtime; true (all six RIDs) by default for releases
+    required: false
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -14,20 +18,28 @@ runs:
       with:
         pattern: quic-native-*
         path: TestResults/quic-native-inputs
-    - name: Verify and pack the complete runtime inventory
+    - name: Verify and pack the runtime inventory
       shell: bash
       env:
         QUIC_PACKAGE_OUTPUT: ${{ inputs.output }}
+        INCLUDE_OSX_X64: ${{ inputs.include-osx-x64 }}
       run: |
         set -euo pipefail
         python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
-        python3 native/EmbedIO.Quic.Tls/stage.py stage --output TestResults/quic-native-staged --inputs \
-          TestResults/quic-native-inputs/quic-native-linux-x64 \
-          TestResults/quic-native-inputs/quic-native-linux-arm64 \
-          TestResults/quic-native-inputs/quic-native-linux-musl-x64 \
-          TestResults/quic-native-inputs/quic-native-linux-musl-arm64 \
-          TestResults/quic-native-inputs/quic-native-osx-x64 \
-          TestResults/quic-native-inputs/quic-native-osx-arm64
+        if [ "$INCLUDE_OSX_X64" = true ]; then
+          rids=(linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64 osx-x64 osx-arm64)
+          pack_args=()
+        else
+          rids=(linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64 osx-arm64)
+          pack_args=("-p:EmbedIOQuicNativeRids=${rids[*]}")
+        fi
+        inputs=()
+        for rid in "${rids[@]}"; do
+          inputs+=("TestResults/quic-native-inputs/quic-native-$rid")
+        done
+        python3 native/EmbedIO.Quic.Tls/stage.py stage --output TestResults/quic-native-staged \
+          --rids "${rids[@]}" --inputs "${inputs[@]}"
         dotnet restore native/EmbedIO.Quic.Tls/EmbedIO.Quic.Native.csproj --locked-mode
         dotnet pack native/EmbedIO.Quic.Tls/EmbedIO.Quic.Native.csproj --no-restore -c Release -o "$QUIC_PACKAGE_OUTPUT" \
-          -p:EmbedIOQuicNativeAssetsDirectory="$PWD/TestResults/quic-native-staged"
+          -p:EmbedIOQuicNativeAssetsDirectory="$PWD/TestResults/quic-native-staged" \
+          ${pack_args[@]+"${pack_args[@]}"}

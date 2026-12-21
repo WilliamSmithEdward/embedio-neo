@@ -26,6 +26,7 @@
     <Error Condition="'$(EmbedIOQuicNativeAssetsDirectory)' == ''" Text="Provide the verified native runtime staging directory before packing." />
     <PropertyGroup>
       <_QuicRuntimeSelection Condition="'$(EmbedIOQuicPreviewRid)' != ''">--rids $(EmbedIOQuicPreviewRid)</_QuicRuntimeSelection>
+      <_QuicRuntimeSelection Condition="'$(_QuicRuntimeSelection)' == '' and '$(EmbedIOQuicNativeRids)' != ''">--rids $(EmbedIOQuicNativeRids)</_QuicRuntimeSelection>
     </PropertyGroup>
     <Exec Command="&quot;$(EmbedIOQuicPython)&quot; &quot;$(MSBuildThisFileDirectory)stage.py&quot; verify --output &quot;$(EmbedIOQuicNativeAssetsDirectory)&quot; $(_QuicRuntimeSelection)" />
   </Target>

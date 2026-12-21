@@ -73,14 +73,14 @@ def check_pretty(report: Path) -> bool:
     return not differences
 
 
-def check_messages(report: Path) -> bool:
+def check_messages(report: Path, kinds: tuple[str, ...] = ("style", "analyzers")) -> bool:
     projects = sorted((ROOT / "src").rglob("*.csproj"))
     if not projects:
         raise RuntimeError("No source projects discovered")
     passed = True
     summary = []
     for project in projects:
-        for kind in ("style", "analyzers"):
+        for kind in kinds:
             name = f"{project.stem}-{kind}"
             command = ["dotnet", "format", kind, str(project), "--no-restore", "--severity", "hidden",
                        "--verify-no-changes", "--report", str(report / f"{name}.json"), "--verbosity", "normal"]
@@ -95,13 +95,15 @@ def check_messages(report: Path) -> bool:
             summary.append({"project": project.relative_to(ROOT).as_posix(), "kind": kind,
                             "exitCode": result.returncode, "passed": not failed, "diagnostics": diagnostics})
             passed = passed and not failed
-    (report / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    summary_name = "summary.json" if kinds == ("style", "analyzers") else f"summary-{'-'.join(kinds)}.json"
+    (report / summary_name).write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return passed
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("pretty", "messages", "all"), default="all")
+    parser.add_argument("--kind", choices=("style", "analyzers", "all"), default="all")
     args = parser.parse_args()
     report = ROOT / "TestResults" / "source-quality"
     report.mkdir(parents=True, exist_ok=True)
@@ -109,7 +111,8 @@ def main() -> int:
     if args.mode in ("pretty", "all"):
         passed = check_pretty(report)
     if args.mode in ("messages", "all"):
-        passed = check_messages(report) and passed
+        kinds = ("style", "analyzers") if args.kind == "all" else (args.kind,)
+        passed = check_messages(report, kinds=kinds) and passed
     return 0 if passed else 1
 
 

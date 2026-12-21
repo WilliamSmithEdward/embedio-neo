@@ -8,14 +8,16 @@ import zipfile
 from stage import ROOT, RIDS, digest, require, verify_package
 
 
-def seal(staged, feed, preview_rid=None):
+def seal(staged, feed, preview_rid=None, rids=None):
+    require(not (preview_rid and rids), "Pass either preview_rid or rids, not both")
+    expected_rids = [preview_rid] if preview_rid else (list(rids) if rids else list(RIDS))
     repository = ROOT.parents[1]
     version = ET.parse(repository / "Directory.Build.props", forbid_dtd=True, forbid_entities=True, forbid_external=True).findtext(".//Version")
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True).strip()
     native = feed / f"EmbedIO-Neo.Quic.Native.{version}.nupkg"
     core = feed / f"EmbedIO-Neo.{version}.nupkg"
     require({path.name for path in feed.iterdir()} == {native.name, core.name}, "Unexpected local feed inventory")
-    verify_package(native, staged, [preview_rid] if preview_rid else list(RIDS), version)
+    verify_package(native, staged, expected_rids, version)
     for path, identity in ((core, "EmbedIO-Neo"), (native, "EmbedIO-Neo.Quic.Native")):
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 128 * 1024 * 1024,
                 "Unexpected feed package")
@@ -47,6 +49,7 @@ def seal(staged, feed, preview_rid=None):
                         if item.attrib.get("id") == "EmbedIO-Neo.Quic.Native":
                             require(item.attrib.get("version") == version, "Native dependency version differs")
     result = {"sourceCommit": head, "version": version, "previewOnly": preview_rid is not None,
+              "rids": sorted(expected_rids),
               "packages": {path.name: digest(path.read_bytes()) for path in (core, native)}}
     with (feed / "packages.json").open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2)
@@ -58,6 +61,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staged", type=Path, required=True)
     parser.add_argument("--feed", type=Path, required=True)
-    parser.add_argument("--preview-rid", choices=RIDS, help="Local development only; does not accept a distribution package")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--preview-rid", choices=RIDS, help="Local development only; does not accept a distribution package")
+    group.add_argument("--rids", choices=RIDS, nargs="+", help="Explicit expected runtime subset (defaults to all six RIDs)")
     args = parser.parse_args()
-    seal(args.staged, args.feed, args.preview_rid)
+    seal(args.staged, args.feed, args.preview_rid, args.rids)

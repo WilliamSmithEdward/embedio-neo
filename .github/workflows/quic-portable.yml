@@ -7,6 +7,18 @@ on:
         description: Use the source-verified native artifacts built earlier in this workflow run
         type: boolean
         default: false
+      reuse-feed-artifact:
+        description: Use the sealed exact-source quic-runtime-feed artifact uploaded earlier in this workflow run
+        type: boolean
+        default: false
+      run-compatibility:
+        description: Run the macOS hardened-runtime and oldest-libc floor jobs
+        type: boolean
+        default: true
+      include-osx-x64:
+        description: Validate the Intel macOS (osx-x64) RID; true by default for standalone dispatch
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
@@ -21,13 +33,15 @@ env:
 
 jobs:
   native:
-    if: ${{ !inputs.reuse-native-artifacts }}
+    if: ${{ !inputs.reuse-native-artifacts && !inputs.reuse-feed-artifact }}
     uses: ./.github/workflows/quic-native.yml
+    with:
+      include-osx-x64: ${{ inputs.include-osx-x64 != false }}
 
   package:
-    name: Assemble the six-RID runtime package
+    name: Assemble the QUIC runtime package
     needs: [native]
-    if: ${{ always() && !cancelled() && (inputs.reuse-native-artifacts || needs.native.result == 'success') }}
+    if: ${{ always() && !cancelled() && !inputs.reuse-feed-artifact && (inputs.reuse-native-artifacts || needs.native.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,19 +51,30 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14.6'
       - uses: ./.github/actions/quic-runtime
         with:
           output: TestResults/quic-runtime-feed
+          include-osx-x64: ${{ inputs.include-osx-x64 != false && 'true' || 'false' }}
       - name: Pack the core and seal the exact-source local feed
         shell: bash
+        env:
+          INCLUDE_OSX_X64: ${{ inputs.include-osx-x64 != false }}
         run: |
           set -euo pipefail
           dotnet restore src/EmbedIO/EmbedIO.csproj --locked-mode
           dotnet pack src/EmbedIO/EmbedIO.csproj --no-restore -c Release -o TestResults/quic-runtime-feed
-          python3 native/EmbedIO.Quic.Tls/package_feed.py --staged TestResults/quic-native-staged --feed TestResults/quic-runtime-feed
+          rids_args=()
+          if [ "$INCLUDE_OSX_X64" != true ]; then
+            rids_args=(--rids linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64 osx-arm64)
+          fi
+          python3 native/EmbedIO.Quic.Tls/package_feed.py \
+            --staged TestResults/quic-native-staged --feed TestResults/quic-runtime-feed \
+            ${rids_args[@]+"${rids_args[@]}"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: quic-runtime-feed
@@ -57,22 +82,14 @@ jobs:
           if-no-files-found: error
 
   portable:
-    name: Portable TLS (${{ matrix.rid }})
+    name: Portable TLS (${{ matrix.rid }}, ${{ matrix.part }})
     needs: [package]
-    # A skipped native job (reused artifacts) would otherwise skip this job too,
+    # A skipped native or package job (reused artifacts) would otherwise skip this job too,
     # because a skip propagates down the needs chain.
-    if: ${{ always() && !cancelled() && needs.package.result == 'success' }}
+    if: ${{ always() && !cancelled() && (inputs.reuse-feed-artifact || needs.package.result == 'success') }}
     strategy:
       fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - {os: ubuntu-24.04, rid: linux-x64, musl: false}
-          - {os: ubuntu-24.04-arm, rid: linux-arm64, musl: false}
-          - {os: ubuntu-24.04, rid: linux-musl-x64, musl: true}
-          - {os: ubuntu-24.04-arm, rid: linux-musl-arm64, musl: true}
-          - {os: macos-15-intel, rid: osx-x64, musl: false}
-          - {os: macos-26, rid: osx-arm64, musl: false}
+      matrix: ${{ fromJSON(inputs.include-osx-x64 != false && '{"include":[{"os":"ubuntu-24.04","rid":"linux-x64","musl":false,"part":"consumers"},{"os":"ubuntu-24.04","rid":"linux-x64","musl":false,"part":"suites"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","musl":false,"part":"consumers"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","musl":false,"part":"suites"},{"os":"ubuntu-24.04","rid":"linux-musl-x64","musl":true,"part":"consumers"},{"os":"ubuntu-24.04","rid":"linux-musl-x64","musl":true,"part":"suites"},{"os":"ubuntu-24.04-arm","rid":"linux-musl-arm64","musl":true,"part":"consumers"},{"os":"ubuntu-24.04-arm","rid":"linux-musl-arm64","musl":true,"part":"suites"},{"os":"macos-15-intel","rid":"osx-x64","musl":false,"part":"consumers"},{"os":"macos-15-intel","rid":"osx-x64","musl":false,"part":"suites"},{"os":"macos-26","rid":"osx-arm64","musl":false,"part":"consumers"},{"os":"macos-26","rid":"osx-arm64","musl":false,"part":"suites"}]}' || '{"include":[{"os":"ubuntu-24.04","rid":"linux-x64","musl":false,"part":"consumers"},{"os":"ubuntu-24.04","rid":"linux-x64","musl":false,"part":"suites"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","musl":false,"part":"consumers"},{"os":"ubuntu-24.04-arm","rid":"linux-arm64","musl":false,"part":"suites"},{"os":"ubuntu-24.04","rid":"linux-musl-x64","musl":true,"part":"consumers"},{"os":"ubuntu-24.04","rid":"linux-musl-x64","musl":true,"part":"suites"},{"os":"ubuntu-24.04-arm","rid":"linux-musl-arm64","musl":true,"part":"consumers"},{"os":"ubuntu-24.04-arm","rid":"linux-musl-arm64","musl":true,"part":"suites"},{"os":"macos-26","rid":"osx-arm64","musl":false,"part":"consumers"},{"os":"macos-26","rid":"osx-arm64","musl":false,"part":"suites"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -96,23 +113,34 @@ jobs:
         with:
           name: quic-peer-wheel-osx-x64
           path: TestResults/quic-peer-wheel
-      - name: Validate actual package consumers and full protocol suites
+      - name: Validate package consumers or protocol suites
         shell: bash
         env:
           QUIC_RID: ${{ matrix.rid }}
           QUIC_MUSL: ${{ matrix.musl }}
+          QUIC_PART: ${{ matrix.part }}
+          INCLUDE_OSX_X64: ${{ inputs.include-osx-x64 != false }}
         run: |
           set -euo pipefail
+          mode_flag="--consumers-only"
+          if [ "$QUIC_PART" = suites ]; then
+            mode_flag="--suites-only"
+          fi
+          rids_args=()
+          if [ "$INCLUDE_OSX_X64" != true ]; then
+            rids_args=(--expected-rids linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64 osx-arm64)
+          fi
           if [ "$QUIC_MUSL" = true ]; then
             docker build -f native/EmbedIO.Quic.Tls/Dockerfile.musl-validation -t embedio-quic-package-test native/EmbedIO.Quic.Tls
             docker run --rm --cpus 3 --memory 6g --user "$(id -u):$(id -g)" \
               --env HOME=/tmp/embedio-quic-consumer --env DOTNET_CLI_HOME=/tmp/embedio-quic-consumer \
               --mount "type=bind,source=$PWD,target=/repo" -w /repo \
               embedio-quic-package-test python3 test/EmbedIO.Quic.PackageConsumer/validate.py \
-              --rid "$QUIC_RID" --feed TestResults/quic-runtime-feed --output TestResults/quic-package-validation
+              --rid "$QUIC_RID" --feed TestResults/quic-runtime-feed --output TestResults/quic-package-validation \
+              "$mode_flag" ${rids_args[@]+"${rids_args[@]}"}
           else
             python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
-            if [[ "$QUIC_RID" == osx-* ]]; then
+            if [[ "$QUIC_RID" == osx-* ]] && [ "$QUIC_PART" = suites ]; then
               # macOS requires an explicit loopback alias for the independent
               # source-IP/CID rebinding case. Own and remove only our alias.
               if ! python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.2", 0)); s.close()'; then
@@ -121,7 +149,10 @@ jobs:
               fi
               python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.2", 0)); s.close()'
             fi
-            consumer_options=(--rid "$QUIC_RID" --feed TestResults/quic-runtime-feed --output TestResults/quic-package-validation)
+            consumer_options=(--rid "$QUIC_RID" --feed TestResults/quic-runtime-feed --output TestResults/quic-package-validation "$mode_flag")
+            if [ "$INCLUDE_OSX_X64" != true ]; then
+              consumer_options+=("${rids_args[@]}")
+            fi
             if [ "$QUIC_RID" = osx-x64 ]; then
               consumer_options+=(--peer-wheel-directory "$PWD/TestResults/quic-peer-wheel")
             fi
@@ -130,7 +161,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: portable-quic-tls-${{ matrix.rid }}
+          name: portable-quic-tls-${{ matrix.rid }}-${{ matrix.part }}
           path: TestResults/quic-package-validation/
           if-no-files-found: error
 
@@ -140,7 +171,7 @@ jobs:
   hardened:
     name: Hardened runtime (osx-arm64)
     needs: [package]
-    if: ${{ always() && !cancelled() && needs.package.result == 'success' }}
+    if: ${{ always() && !cancelled() && inputs.run-compatibility && (inputs.reuse-feed-artifact || needs.package.result == 'success') }}
     runs-on: macos-26
     timeout-minutes: 25
     steps:
@@ -159,13 +190,19 @@ jobs:
           path: TestResults/quic-runtime-feed
       - name: Run the package consumers as hardened-runtime apps
         shell: bash
+        env:
+          INCLUDE_OSX_X64: ${{ inputs.include-osx-x64 != false }}
         run: |
           set -euo pipefail
           python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
           consumers=TestResults/quic-hardened-consumers
           peer="$PWD/TestResults/quic-hardened-peer"
+          rids_args=()
+          if [ "$INCLUDE_OSX_X64" != true ]; then
+            rids_args=(--expected-rids linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64 osx-arm64)
+          fi
           python3 test/EmbedIO.Quic.PackageConsumer/validate.py --rid osx-arm64 --feed TestResults/quic-runtime-feed \
-            --output "$consumers" --consumers-only --peer-directory "$peer"
+            --output "$consumers" --consumers-only --peer-directory "$peer" ${rids_args[@]+"${rids_args[@]}"}
           python3 test/EmbedIO.Quic.PackageConsumer/validate_hardened.py --rid osx-arm64 --feed TestResults/quic-runtime-feed \
             --consumers "$consumers" --peer "$peer/bin/python" --output TestResults/quic-hardened-validation
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -186,7 +223,7 @@ jobs:
   floor:
     name: Oldest libc (${{ matrix.rid }})
     needs: [package]
-    if: ${{ always() && !cancelled() && needs.package.result == 'success' }}
+    if: ${{ always() && !cancelled() && inputs.run-compatibility && (inputs.reuse-feed-artifact || needs.package.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -217,11 +254,16 @@ jobs:
         env:
           QUIC_RID: ${{ matrix.rid }}
           QUIC_MUSL: ${{ matrix.musl }}
+          INCLUDE_OSX_X64: ${{ inputs.include-osx-x64 != false }}
         run: |
           set -euo pipefail
           python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
           consumers=TestResults/quic-floor-consumers
           peer="$PWD/TestResults/quic-floor-peer"
+          rids_args=()
+          if [ "$INCLUDE_OSX_X64" != true ]; then
+            rids_args=(--expected-rids linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64 osx-arm64)
+          fi
           build=()
           if [ "$QUIC_MUSL" = true ]; then
             # Build and check the consumers on current Alpine, as the portable job does, and
@@ -231,7 +273,8 @@ jobs:
               --env HOME=/tmp/embedio-quic-consumer --env DOTNET_CLI_HOME=/tmp/embedio-quic-consumer \
               --mount "type=bind,source=$PWD,target=/repo" -w /repo \
               embedio-quic-package-test python3 test/EmbedIO.Quic.PackageConsumer/validate.py \
-              --rid "$QUIC_RID" --feed TestResults/quic-runtime-feed --output "$consumers" --consumers-only
+              --rid "$QUIC_RID" --feed TestResults/quic-runtime-feed --output "$consumers" --consumers-only \
+              ${rids_args[@]+"${rids_args[@]}"}
             sdk_container=$(docker create embedio-quic-package-test)
             docker cp "$sdk_container:/usr/share/dotnet" TestResults/quic-floor-sdk
             docker rm "$sdk_container"
@@ -243,7 +286,7 @@ jobs:
               -r test/EmbedIO.Conformance/drivers/requirements.txt
           else
             python3 test/EmbedIO.Quic.PackageConsumer/validate.py --rid "$QUIC_RID" --feed TestResults/quic-runtime-feed \
-              --output "$consumers" --consumers-only --peer-directory "$peer"
+              --output "$consumers" --consumers-only --peer-directory "$peer" ${rids_args[@]+"${rids_args[@]}"}
             dotnet_root=$(dirname "$(readlink -f "$(command -v dotnet)")")
             dockerfile=native/EmbedIO.Quic.Tls/Dockerfile.floor-glibc
             # A Native AOT binary runs only on the glibc it was built against or a newer one,
@@ -253,7 +296,7 @@ jobs:
           fi
           docker build -f "$dockerfile" --target runtime -t embedio-quic-floor native/EmbedIO.Quic.Tls
           python3 test/EmbedIO.Quic.PackageConsumer/validate_floor.py --rid "$QUIC_RID" --feed TestResults/quic-runtime-feed \
-            --consumers "$consumers" --image embedio-quic-floor "${build[@]}" --dotnet-root "$dotnet_root" \
+            --consumers "$consumers" --image embedio-quic-floor ${build[@]+"${build[@]}"} --dotnet-root "$dotnet_root" \
             --peer "$peer/bin/python" --output TestResults/quic-floor-validation
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
