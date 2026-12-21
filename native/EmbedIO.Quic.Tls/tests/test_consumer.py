@@ -3,13 +3,20 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("quic_consumer", Path(__file__).resolve().parents[3] /
                                             "test/EmbedIO.Quic.PackageConsumer/validate.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
+hardened_spec = importlib.util.spec_from_file_location("quic_hardened", Path(__file__).resolve().parents[3] /
+                                                     "test/EmbedIO.Quic.PackageConsumer/validate_hardened.py")
+hardened_module = importlib.util.module_from_spec(hardened_spec)
+hardened_spec.loader.exec_module(hardened_module)
 
 
 class ConsumerTests(unittest.TestCase):
@@ -66,6 +73,48 @@ class ConsumerTests(unittest.TestCase):
             module.expected_runtime_inventory("linux-x64", preview=True, expected_rids=ci_rids)
         with self.assertRaises(RuntimeError):
             module.expected_runtime_inventory("linux-x64", expected_rids=["linux-x64", "linux-x64"])
+
+    def test_hardened_sign_strips_existing_file_signatures_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "libclrgc.dylib"
+            binary.write_bytes(b"macho")
+            bundle = root / "Consumer.app"
+            bundle.mkdir()
+            log = root / "sign.log"
+
+            calls = []
+            def fake_run(cmd, **kwargs):
+                calls.append(cmd)
+                if cmd[:2] == ["codesign", "--remove-signature"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(hardened_module.subprocess, "run", side_effect=fake_run):
+                hardened_module.sign(binary, "-", log)
+                hardened_module.sign(bundle, "-", log)
+
+            self.assertEqual(calls[0], ["codesign", "--remove-signature", str(binary)])
+            self.assertEqual(calls[1], ["codesign", "--force", "--sign", "-", "--timestamp=none", str(binary)])
+            # .app bundles are directories and skip --remove-signature.
+            self.assertEqual(calls[2], ["codesign", "--force", "--sign", "-", "--timestamp=none", str(bundle)])
+
+            # Unsigned binaries report "not signed at all" and proceed cleanly.
+            with patch.object(
+                hardened_module.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["codesign"], 1, stdout="code object is not signed at all\n"),
+            ):
+                hardened_module.strip_signature(binary, log)
+
+            # Real codesign failures still fail closed.
+            with patch.object(
+                hardened_module.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["codesign"], 1, stdout="permission denied\n"),
+            ):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    hardened_module.strip_signature(binary, log)
 
 
 if __name__ == "__main__":
