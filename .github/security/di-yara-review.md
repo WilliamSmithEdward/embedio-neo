@@ -825,3 +825,37 @@ to dismiss. William explicitly approved updating these two version-qualified
 2.20.0 paths after scanning the candidate binaries on 2026-12-10; no dismissal
 is claimed and no other exception is granted. Other matches, scanner errors and
 stale acceptances remain fatal.
+
+## 2.21.0 release revalidation
+
+Written acceptance covers only `GODMODERULES_IDDQD_God_Mode_Rule` on:
+
+- `dist/EmbedIO-Neo.DependencyInjection.2.21.0-unpacked/lib/net11.0/EmbedIO.DependencyInjection.dll`
+- `dist/EmbedIO-Neo.DependencyInjection.2.21.0-unpacked/lib/netstandard2.0/EmbedIO.DependencyInjection.dll`
+
+2.21.0 ships from main after #671 (`14534b66`). The pinned YARA-X 1.25.0
+(`yara-x-cli 1.25.0`, archive SHA-256 `d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8`)
+and YARA Forge 20261220 full rules (archive SHA-256
+`38b394398b97bff33c4262386afd2c9149a58ea3b4b74fde76ffcf9e580ef5d8`, as pinned in
+`.github/security/yara.json`) were run with printed strings (`-s`) in the
+digest-pinned `.NET SDK 11.0.101` container
+(`mcr.microsoft.com/dotnet/sdk@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831`)
+with `--network=none` and a two-CPU limit on the local precommit 2.21.0 packages.
+Each `EmbedIO.DependencyInjection.dll` assembly matches only `Injection.pdb`
+once, inside compiler RSDS/CodeView debug-symbol filename metadata. No other
+rule matched any assembly or archive across all six precommit 2.21.0 packages,
+and no scanner error occurred.
+
+Precommit package SHA-256: `c063ebe4fc4b6eeb6d5feef37f1ad2ae94600329349be4409291d6749abba77b`.
+
+| Target | Assembly SHA-256 | Match offset |
+| --- | --- | --- |
+| net11.0 | `6513385ace53c873aff91221298c384d46ece676b4a3e4b0ffcbfc6be7c7d7fd` | `0x6d88` |
+| netstandard2.0 | `087bc8eb5125e6a9b840fdc583d9900e1d9a60af1b049febeb9434d73275865b` | `0x7693` |
+
+Local hashes and offsets identify the reviewed precommit candidate, not final CI
+or release builds; full CI and tag-release malware scans remain required.
+Paginated GitHub code-scanning alert queries on 2026-12-21 expose no YARA alert
+to dismiss. William authorized the 2.21.0 minor release on 2026-12-21; no
+dismissal is claimed and no other exception is granted. Other matches, scanner
+errors and stale acceptances remain fatal.

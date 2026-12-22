@@ -1,7 +1,7 @@
 # Your first JSON endpoint
 
 Run a small .NET server and get a JSON response in your browser. You need the
-.NET 11 SDK (or .NET 10 SDK for published 2.20.0) and a terminal.
+.NET 11 SDK (or .NET 10 SDK if staying on 2.20.0) and a terminal.
 
 ## Create the app
 
