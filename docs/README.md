@@ -221,7 +221,7 @@ for a complete app you can run, then choose files or controllers as needed.
 
 - [Upgrading from EmbedIO 3.x](compatibility/upgrading-from-embedio-3.md): one-page checklist for applications moving from the archived upstream library, linking into both detailed guides.
 
-- [Neo v2 to v3](compatibility/neo-v2-to-v3.md): migration guide for the unreleased .NET 10 to .NET 11 target-framework roll.
+- [Upgrading to .NET 11 (2.21.0)](compatibility/dotnet-11-upgrade.md): target-framework upgrade guide for moving from `net10.0` (2.20.0) to `net11.0` (2.21.0+).
 
 - [Neo v1 to v2](compatibility/neo-v1-to-v2.md): migration guide for applications moving from Neo v1 to v2: listener, API, limit and behavior changes.
 

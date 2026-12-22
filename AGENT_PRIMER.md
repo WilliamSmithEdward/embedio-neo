@@ -251,18 +251,18 @@ limits, failure matrix, concurrency fuzzing and cross-target support.
 | --- | --- |
 | NuGet packages | Core: `EmbedIO-Neo`; optional: `EmbedIO-Neo.DependencyInjection`, `EmbedIO-Neo.Jwt`, `EmbedIO-Neo.JsonServer`, `EmbedIO-Neo.Cli`, `EmbedIO-Neo.Testing` |
 | Assembly and namespaces | `EmbedIO`, `EmbedIO.WebApi`, `EmbedIO.Routing`, `EmbedIO.WebSockets`, `EmbedIO.Files`, `EmbedIO.Security`, `EmbedIO.Net` and others |
-| Targets | `net11.0` and `netstandard2.0` on `main` (unreleased; targets upcoming major `3.0.0`); published `2.20.0` targets `net10.0` and `netstandard2.0` |
-| Current source version | `2.20.0` package version on `main` with unreleased v3 `.NET 11` target roll (`net11.0`, SDK `11.0.101`, `LangVersion 14.0`, `AnalysisLevel 11.0`, `Microsoft.Bcl.Cryptography 11.0.1`; see [v2-to-v3 migration guide](docs/compatibility/neo-v2-to-v3.md)). Shipped `2.20.0` (the latest published NuGet package, targeting `net10.0` and `netstandard2.0`) adds optional `WebTransportOptions.DatagramMaximumAge` and opt-in `WebTransportOptions.DatagramCongestionFloor` (gated by ACK-delay-adjusted RTT queueing delay), updates wildcard HTTP/3 prefixes to accept translated `:authority` ports behind NAT or port forwarding, hardens compressed HTTP/1.1 JSON stream aborts, and moves runtime dependencies to 11.0.1 (remediating GHSA-jhxf-6qff-p2jg). 2.19.1 coalesces inline HTTP/1.1 output and prevents unfinished responses from completing successfully during concurrent aborts. 2.19.0 resumes HTTP/3 TLS sessions with session tickets, sends consecutive HTTP/3 datagrams in one segmented system call, builds a response's `Headers` collection only when something reads it, keeps an HTTP/3 connection open when a client cancels a request just as the server starts it, and closes connections that break QUIC's stream and frame rules with the error codes RFC 9000 names. 2.18.0 cuts EmbedIO.Quic's HTTP/3 cost per datagram and per request, refuses new HTTP/3 connections before any TLS work under overload, advertises HTTP/3 with Alt-Svc in `EmbedIOCombined`, adds opt-in Retry address validation, reuses each certificate's TLS credential and speaks WebTransport draft-14 for Safari. 2.17.0 runs HTTP/3 on EmbedIO.Quic instead of `System.Net.Quic`; opt-in WebTransport requires 2.17.0+. 2.16.1 keeps the server running when one HTTP/1 request fails. Typed minimal endpoints require 2.16.0+. Typed request binding requires 2.15.0+. Typed results and validation/error helpers require 2.14.0+. Response security headers require 2.13.0+. Resumable tus uploads and method-override browser protection require 2.12.0+. Write idempotency requires 2.11.0+. Output caching requires 2.10.0+. Request validation requires 2.4.0+. Route hooks and enum status overloads require 2.3.0+. Streaming multipart requires 2.1.0+; bearer authentication and controller authorization require 2.2.0+. 1.0.x is the previous major version. |
+| Targets | `net11.0` and `netstandard2.0` (`2.21.0+`; `2.20.0` is the last `net10.0` release) |
+| Current source version | `2.21.0` (`net11.0` and `netstandard2.0`, SDK `11.0.101`, `LangVersion 14.0`, `AnalysisLevel 11.0`, `Microsoft.Bcl.Cryptography 11.0.1`; see [.NET 11 upgrade guide](docs/compatibility/dotnet-11-upgrade.md)). `2.20.0` (the last `net10.0` release) adds optional `WebTransportOptions.DatagramMaximumAge` and opt-in `WebTransportOptions.DatagramCongestionFloor` (gated by ACK-delay-adjusted RTT queueing delay), updates wildcard HTTP/3 prefixes to accept translated `:authority` ports behind NAT or port forwarding, hardens compressed HTTP/1.1 JSON stream aborts, and moves runtime dependencies to 11.0.1 (remediating GHSA-jhxf-6qff-p2jg). 2.19.1 coalesces inline HTTP/1.1 output and prevents unfinished responses from completing successfully during concurrent aborts. 2.19.0 resumes HTTP/3 TLS sessions with session tickets, sends consecutive HTTP/3 datagrams in one segmented system call, builds a response's `Headers` collection only when something reads it, keeps an HTTP/3 connection open when a client cancels a request just as the server starts it, and closes connections that break QUIC's stream and frame rules with the error codes RFC 9000 names. 2.18.0 cuts EmbedIO.Quic's HTTP/3 cost per datagram and per request, refuses new HTTP/3 connections before any TLS work under overload, advertises HTTP/3 with Alt-Svc in `EmbedIOCombined`, adds opt-in Retry address validation, reuses each certificate's TLS credential and speaks WebTransport draft-14 for Safari. 2.17.0 runs HTTP/3 on EmbedIO.Quic instead of `System.Net.Quic`; opt-in WebTransport requires 2.17.0+. 2.16.1 keeps the server running when one HTTP/1 request fails. Typed minimal endpoints require 2.16.0+. Typed request binding requires 2.15.0+. Typed results and validation/error helpers require 2.14.0+. Response security headers require 2.13.0+. Resumable tus uploads and method-override browser protection require 2.12.0+. Write idempotency requires 2.11.0+. Output caching requires 2.10.0+. Request validation requires 2.4.0+. Route hooks and enum status overloads require 2.3.0+. Streaming multipart requires 2.1.0+; bearer authentication and controller authorization require 2.2.0+. 1.0.x is the previous major version. |
 | Install | `dotnet add package EmbedIO-Neo` |
 
 Check which version the project references before you write code. A 1.0.x
 package lacks the v2 engine, HTTP/2, HTTP/3 and every API the guides mark as
 new in Neo v2.
 
-The modern .NET asset (`net11.0` on `main`; `net10.0` in published `2.20.0`) is
+The modern .NET asset (`net11.0` in `2.21.0+`; `net10.0` in `2.20.0`) is
 the full product. The `netstandard2.0` asset has no HTTP/3, no HTTP/2 over TLS
 (no ALPN), no telemetry, no Brotli and no TLS certificate selector. Target
-`net11.0` (or `net10.0` on published `2.20.0`) unless you must support an old
+`net11.0` (or `net10.0` if staying on `2.20.0`) unless you must support an old
 runtime.
 
 ## 2. A complete working server
@@ -372,8 +372,8 @@ Select with `options.WithMode(HttpListenerMode.X)`:
 
 | Mode | Serves | Requirements |
 | --- | --- | --- |
-| `EmbedIO` (default) | HTTP/1.1 and HTTP/2 over TCP | HTTP/2 needs TLS with ALPN (modern .NET asset: `net11.0` on `main`, `net10.0` in `2.20.0`) or cleartext prior knowledge |
-| `EmbedIOHttp3` | HTTP/3 over QUIC/UDP only | Modern .NET asset (`net11.0` on `main`, `net10.0` in `2.20.0`), HTTPS prefixes, a certificate with its private key, TLS 1.3; EmbedIO.Quic uses owned native TLS assets on Unix and Schannel on Windows; packages through 2.16.1 use `System.Net.Quic` |
+| `EmbedIO` (default) | HTTP/1.1 and HTTP/2 over TCP | HTTP/2 needs TLS with ALPN (modern .NET asset: `net11.0` in `2.21.0+`, `net10.0` in `2.20.0`) or cleartext prior knowledge |
+| `EmbedIOHttp3` | HTTP/3 over QUIC/UDP only | Modern .NET asset (`net11.0` in `2.21.0+`, `net10.0` in `2.20.0`), HTTPS prefixes, a certificate with its private key, TLS 1.3; EmbedIO.Quic uses owned native TLS assets on Unix and Schannel on Windows; packages through 2.16.1 use `System.Net.Quic` |
 | `EmbedIOCombined` | Both of the above on the same HTTPS prefixes | Everything HTTP/3 needs; both bindings must succeed |
 
 - HTTP/2 needs no opt-in in the default mode.
@@ -714,7 +714,7 @@ file types. Guide: [OpenAPI documents](docs/guides/openapi.md).
   reflection. EMBEDIO015 reports unsupported settings/models/reflection-dependent
   rules. OpenAPI overlays request-only constraints; string minimums conservatively
   account for UTF-16 versus Unicode code-point length and retain exact extensions.
-- .NET Standard 2.0 adds pinned System.ComponentModel.Annotations 5.0.0; modern .NET (`net11.0` on `main`, `net10.0` in `2.20.0`)
+- .NET Standard 2.0 adds pinned System.ComponentModel.Annotations 5.0.0; modern .NET (`net11.0` in `2.21.0+`, `net10.0` in `2.20.0`)
   uses built-in annotations. Keep the guide, fuzz campaign and AOT smoke current.
   Guide: [request validation](docs/guides/request-validation.md).
 
@@ -783,7 +783,7 @@ Guide: [streaming multipart uploads](docs/guides/streaming-multipart.md).
 - Cookies: `Response.SetCookie(cookie)` or `SetCookie(cookie, CookieSameSiteMode.Lax)`.
   `CookieSameSiteMode.None` requires a Secure cookie.
 - Dynamic responses are compressed automatically when the client accepts it. On
-  the modern .NET asset (`net11.0` on `main`, `net10.0` in `2.20.0`), Brotli wins ties with gzip.
+  the modern .NET asset (`net11.0` in `2.21.0+`, `net10.0` in `2.20.0`), Brotli wins ties with gzip.
 - Server-sent events: `var events = context.OpenEventStream();` then
   `events.WriteAsync(data, eventName)`. See [progress events](docs/user-reports/progress-events.md).
 - An unhandled exception becomes an empty 500. Use
@@ -1025,7 +1025,7 @@ Guide: [bearer authentication and authorization](docs/guides/bearer-authenticati
   `loggerFactory.ForwardEmbedIODiagnostics()` forwards it to
   `Microsoft.Extensions.Logging`; dispose the returned registration after the
   server stops.
-- `WithTelemetry()` (modern .NET asset only: `net11.0` on `main`, `net10.0` in `2.20.0`) enables the `EmbedIO.Server` Meter and
+- `WithTelemetry()` (modern .NET asset only: `net11.0` in `2.21.0+`, `net10.0` in `2.20.0`) enables the `EmbedIO.Server` Meter and
   ActivitySource with standard `http.server.*` instruments.
 
 Guide: [metrics and tracing](docs/guides/telemetry.md).
@@ -1068,7 +1068,7 @@ Guide: [health and readiness](docs/guides/health-checks.md).
 
 ## 16. Trimming and Native AOT
 
-- Supported on the modern .NET asset only (`net11.0` on `main`, `net10.0` in `2.20.0`).
+- Supported on the modern .NET asset only (`net11.0` in `2.21.0+`, `net10.0` in `2.20.0`).
 - Reflection-based controller registration (`WithController<T>()`) does not work.
   Use the source generator, which ships inside the package:
 

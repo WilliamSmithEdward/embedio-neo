@@ -2,39 +2,53 @@
 
 ## [Unreleased]
 
-### Breaking Changes
+## [2.21.0] - 2026-12-21
+
+Minor release moving the modern target framework from .NET 10 (`net10.0`) to
+.NET 11 (`net11.0`) while retaining `.NET Standard 2.0` (`netstandard2.0`),
+updating runtime and build dependencies to .NET 11.0.1 / SDK 11.0.101, and
+hardening CI and native QUIC TLS build reliability.
+
+### Target Framework Change
 
 - Replaced the `net10.0` target framework with `net11.0` across the core and
   companion libraries (`netstandard2.0;net11.0`), `EmbedIO.Cli`,
-  `EmbedIO.Quic`, `EmbedIO.Quic.Native`, and test projects (owner-approved
-  2026-12-21; targets the next major release `3.0.0`, unreleased). Consumers on
+  `EmbedIO.Quic`, `EmbedIO.Quic.Native`, and test projects (#670). Consumers on
   `net10.0` must upgrade to `net11.0` to continue receiving the modern asset
   (HTTP/3, HTTP/2 over TLS/ALPN, Brotli, telemetry, SNI certificate selection,
-  and Native AOT) or remain on `2.20.0`. See
-  [Migrating from EmbedIO-Neo v2 to v3](docs/compatibility/neo-v2-to-v3.md).
+  and Native AOT) or remain on `2.20.0`. No public APIs, namespaces, or
+  runtime defaults were removed. See
+  [Upgrading to .NET 11 in EmbedIO-Neo 2.21.0](docs/compatibility/dotnet-11-upgrade.md).
 
 ### Changed
 
 - Moved `<AnalysisLevel>` to `11.0` in `Directory.Build.props` while keeping
   `<LangVersion>` at `14.0` (until CodeQL's C# extractor supports C# 15 syntax)
   and retaining `Microsoft.CodeAnalysis.CSharp 4.8.0` in `EmbedIO.Generators`
-  for broad consumer SDK compatibility.
+  for broad consumer SDK compatibility (#670).
 - Updated `Microsoft.Bcl.Cryptography` from `10.0.16` to `11.0.1` and
-  `NUnit.Analyzers` from `4.15.0` to `4.16.0` in `Directory.Packages.props`.
+  `NUnit.Analyzers` from `4.15.0` to `4.16.0` in `Directory.Packages.props`
+  (#670).
 - Resolved .NET 11 analyzer diagnostics across source and tests (`CA1307`,
   `CA1830`, and `NET10_0_OR_GREATER` conditional guards), and replaced the
   `Json.cs` `CA2263` compatibility suppression with
-  `JsonSerializerOptions.GetTypeInfo<T>()`.
+  `JsonSerializerOptions.GetTypeInfo<T>()` (#670).
 
 ### Maintenance
 
 - Updated pinned .NET SDK to `11.0.101` (runtime `11.0.1`), digest-pinned
   `.NET 11.0.101` container images (`resolute` and `alpine3.24-aot`), MAUI
   test fixtures to `Microsoft.Maui.Controls 11.0.20` and workload set
-  `11.0.101.1` (Xcode `27.2` on `xcode-27`), and refreshed hash-pinned Python
-  validation dependencies (`aioquic 1.10.0`, `certifi 2026.11.20`,
-  `cryptography 51.0.1`, `hyperframe 6.2.1`, `maturin 1.16.0`, `pycparser 3.12`,
-  `pylsqpack 1.2.0`, `pyopenssl 26.5.1`, and OpenAPI validator transitive pins).
+  `11.0.101.1` (Xcode `27.2` on `xcode-27`, Android minimum API `24`), and
+  refreshed hash-pinned Python validation dependencies (`aioquic 1.10.0`,
+  `certifi 2026.11.20`, `cryptography 51.0.1`, `hyperframe 6.2.1`,
+  `maturin 1.16.0`, `pycparser 3.12`, `pylsqpack 1.2.0`, `pyopenssl 26.5.1`,
+  and OpenAPI validator transitive pins) (#670).
+- Updated security scanners and CI infrastructure: ClamAV `1.5.5` (#663),
+  Semgrep `1.189.0` (#664, #666), YARA Forge `20261220` (#655, #662),
+  deeper test sharding and path scoping (#665), macOS hardened-runtime
+  signature stripping before re-signing (#667), and native QUIC TLS download
+  retries, failure log tails, and source-verified host TLS caching (#671).
 
 ## [2.20.0] - 2026-12-10
 
