@@ -218,10 +218,10 @@ class StageTests(unittest.TestCase):
                           '' if changed == 'native-missing' else native_dependency)
                 if changed == 'duplicate':
                     modern += native_dependency
-                core = ('<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>EmbedIO-Neo</id><version>' + version + '</version><repository commit="' + source_head + '" /><dependencies><group targetFramework=".NETStandard2.0"><dependency id="System.ComponentModel.Annotations" /><dependency id="' + standard + '" /><dependency id="System.Threading.RateLimiting" /></group><group targetFramework="net10.0"><dependency id="System.Threading.RateLimiting" />' + modern + '</group></dependencies></metadata></package>')
+                core = ('<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>EmbedIO-Neo</id><version>' + version + '</version><repository commit="' + source_head + '" /><dependencies><group targetFramework=".NETStandard2.0"><dependency id="System.ComponentModel.Annotations" /><dependency id="' + standard + '" /><dependency id="System.Threading.RateLimiting" /></group><group targetFramework="net11.0"><dependency id="System.Threading.RateLimiting" />' + modern + '</group></dependencies></metadata></package>')
                 if changed == 'native-legacy':
-                    core = core.replace('</group><group targetFramework="net10.0">',
-                                        native_dependency + '</group><group targetFramework="net10.0">')
+                    core = core.replace('</group><group targetFramework="net11.0">',
+                                        native_dependency + '</group><group targetFramework="net11.0">')
                 with zipfile.ZipFile(feed / f"EmbedIO-Neo.{VERSION}.nupkg", "w") as bundle:
                     bundle.writestr("EmbedIO-Neo.nuspec", core.encode())
                 if changed == "foreign":
@@ -261,7 +261,7 @@ class StageTests(unittest.TestCase):
                 '<id>EmbedIO-Neo</id><version>' + VERSION + '</version><repository commit="' + head + '" />'
                 '<dependencies><group targetFramework=".NETStandard2.0">'
                 '<dependency id="System.ComponentModel.Annotations" /><dependency id="System.Text.Json" />'
-                '<dependency id="System.Threading.RateLimiting" /></group><group targetFramework="net10.0">'
+                '<dependency id="System.Threading.RateLimiting" /></group><group targetFramework="net11.0">'
                 '<dependency id="System.Threading.RateLimiting" />'
                 '<dependency id="EmbedIO-Neo.Quic.Native" version="' + VERSION + '" /></group></dependencies>'
                 '</metadata></package>'

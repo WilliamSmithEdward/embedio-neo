@@ -51,9 +51,9 @@ jobs:
           EmbedIOQuicNativeTlsDirectory: ${{ steps.quic-runtime.outputs.native-tls-directory }}
         run: dotnet build test/EmbedIO.LoadBenchmark/EmbedIO.LoadBenchmark.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true
       - name: Verify census and pacing controls
-        run: dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll teardown-accounting-check
+        run: dotnet test/EmbedIO.LoadBenchmark/bin/Release/net11.0/EmbedIO.LoadBenchmark.dll teardown-accounting-check
       - name: Record profiles and unprofiled comparisons
-        run: python scripts/teardown_cost_campaign.py --runner test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll --output TestResults/teardown-cost
+        run: python scripts/teardown_cost_campaign.py --runner test/EmbedIO.LoadBenchmark/bin/Release/net11.0/EmbedIO.LoadBenchmark.dll --output TestResults/teardown-cost
       - name: Retain successful and failed evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

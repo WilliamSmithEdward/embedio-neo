@@ -14,14 +14,14 @@ cd /work
 find src test -name '*.cs' -type f -exec sed -i 's/\r$//' {} +
 dotnet restore test/EmbedIO.SharpFuzz --locked-mode > /results/restore.log 2>&1
 dotnet publish test/EmbedIO.SharpFuzz -c Release --no-restore -o /work/publish -m:1 > /results/build.log 2>&1
-sha256sum src/EmbedIO/bin/Release/net10.0/EmbedIO.dll > /results/ordinary-before.sha256
+sha256sum src/EmbedIO/bin/Release/net11.0/EmbedIO.dll > /results/ordinary-before.sha256
 before=$(sha256sum /work/publish/EmbedIO.dll)
 DOTNET_ROLL_FORWARD=Major SHARPFUZZ_PRINT_INSTRUMENTED_TYPES=1 /opt/sharpfuzz/sharpfuzz /work/publish/EmbedIO.dll EmbedIO.Utilities.UrlPath EmbedIO.Utilities.UrlEncodedDataParser EmbedIO.MultipartReader EmbedIO.Quic EmbedIO.Net.Internal.Http2.Hpack EmbedIO.Net.Internal.Http2.PrefixInteger EmbedIO.Net.Internal.Http3 EmbedIO.Net.Internal.WebTransport EmbedIO.Net.Internal.HttpCapsuleTransport > /results/instrumentation.log 2>&1
 grep -F 'EmbedIO.MultipartReader/<ReadBodyCoreAsync>' /results/instrumentation.log
 grep -F 'EmbedIO.MultipartReader/<ReadHeadersAsync>' /results/instrumentation.log
 test "$before" != "$(sha256sum /work/publish/EmbedIO.dll)"
 sha256sum --check /results/ordinary-before.sha256
-sha256sum test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll > /results/quic-host-ordinary-before.sha256
+sha256sum test/EmbedIO.Quic/bin/Release/net11.0/EmbedIO.Quic.Development.dll > /results/quic-host-ordinary-before.sha256
 quic_host_before=$(sha256sum /work/publish/EmbedIO.Quic.Development.dll)
 DOTNET_ROLL_FORWARD=Major SHARPFUZZ_PRINT_INSTRUMENTED_TYPES=1 /opt/sharpfuzz/sharpfuzz /work/publish/EmbedIO.Quic.Development.dll EmbedIO.Quic.StreamEchoApplication EmbedIO.Quic.WebTransportApplication EmbedIO.Quic.QuicConnectionSet EmbedIO.Quic.ProductionTransportTests > /results/quic-host-instrumentation.log 2>&1
 cat /results/instrumentation.log /results/quic-host-instrumentation.log > /results/quic-all-instrumentation.log

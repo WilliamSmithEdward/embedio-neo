@@ -56,7 +56,7 @@ namespace EmbedIO.Net.Internal
             // Attribute consumers historically use the closing quote's absolute
             // offset as the retained length. Preserve malformed-input behavior,
             // including the range error for a lone quote at the start.
-            var retainedLength = value.LastIndexOf('"') - 1;
+            var retainedLength = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(value, '"') - 1;
             return value
                 .Substring(opening + 1, retainedLength)
                 .Trim();

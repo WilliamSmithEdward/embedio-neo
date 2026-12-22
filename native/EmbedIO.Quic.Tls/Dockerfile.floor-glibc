@@ -1,5 +1,5 @@
-# The oldest glibc .NET 10 supports on x64 and Arm64: 2.27, from Ubuntu 18.04
-# (release-notes/10.0/supported-os.md in dotnet/core). The runtime stage has only the
+# The oldest glibc .NET 11 supports on x64 and Arm64: 2.27, from Ubuntu 18.04
+# (release-notes/11.0/supported-os.md in dotnet/core). The runtime stage has only the
 # OS packages .NET needs; validate_floor.py mounts the .NET runtime that built the
 # consumers. The build stage adds the Native AOT prerequisites Microsoft lists for
 # Ubuntu 18.04 and later, because an AOT binary runs only on the glibc it was built

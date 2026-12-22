@@ -102,7 +102,7 @@ still requires a signed MAUI Mac Catalyst app on Apple hardware. The migrated
 tracking issue remains open pending that confirmation.
 
 A dedicated CI smoke fixture in `test/EmbedIO.MacCatalystSmoke` builds a MAUI
-app with a pinned Apple workload on `macos-26`, verifies its ad-hoc signature
+app with a pinned Apple workload on `xcode-27`, verifies its ad-hoc signature
 and sandbox entitlements, and requires successful HTTP and WebView checks.
 Its result is captured as `mac-catalyst-smoke`, and the CI gate requires this job
 to succeed. MAUI jobs are enabled; see the

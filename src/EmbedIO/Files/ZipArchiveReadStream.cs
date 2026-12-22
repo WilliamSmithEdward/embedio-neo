@@ -223,7 +223,7 @@ namespace EmbedIO.Files
                 .ReadAsync(buffer, offset, count, token)
                 .ConfigureAwait(false);
         }
-#if NET10_0
+#if NET10_0_OR_GREATER
         public override int Read(Span<byte> buffer)
         {
             if (Volatile.Read(ref _closed) != 0) return _inner.Read(buffer);
@@ -273,7 +273,7 @@ namespace EmbedIO.Files
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
             _inner.WriteAsync(buffer, offset, count, cancellationToken);
-#if NET10_0
+#if NET10_0_OR_GREATER
         public override ValueTask WriteAsync(
             ReadOnlyMemory<byte> buffer,
             CancellationToken cancellationToken = default

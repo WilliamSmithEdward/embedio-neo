@@ -1819,8 +1819,8 @@ namespace EmbedIO.OpenApi
 
                 while (position < route.Length)
                 {
-                    var open = route.IndexOf('{', position);
-                    var close = open < 0 ? -1 : route.IndexOf('}', open);
+                    var open = EmbedIO.Internal.StringOperations.IndexOfOrdinal(route, '{', position);
+                    var close = open < 0 ? -1 : EmbedIO.Internal.StringOperations.IndexOfOrdinal(route, '}', open);
 
                     if (open < 0 || close < 0)
                     {

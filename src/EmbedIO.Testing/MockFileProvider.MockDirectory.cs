@@ -39,7 +39,7 @@ namespace EmbedIO.Testing
             public bool Remove(string key) => _entries.Remove(key);
 
             public bool TryGetValue(string key,
-#if NET10_0
+#if NET10_0_OR_GREATER
                 [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)]
 #endif
                 out MockDirectoryEntry value) => _entries.TryGetValue(key, out value);

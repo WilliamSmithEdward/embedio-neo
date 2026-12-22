@@ -17,7 +17,7 @@ namespace EmbedIO.Net.Internal
 
             do
             {
-                end = field.IndexOf(';', offset);
+                end = StringOperations.IndexOfOrdinal(field, ';', offset);
 
                 if (end < 0) end = field.Length;
 

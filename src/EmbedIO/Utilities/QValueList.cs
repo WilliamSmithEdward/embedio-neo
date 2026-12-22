@@ -186,7 +186,7 @@ namespace EmbedIO.Utilities
 
             while (position < length)
             {
-                var stop = text.IndexOf(',', position);
+                var stop = EmbedIO.Internal.StringOperations.IndexOfOrdinal(text, ',', position);
 
                 if (stop < 0)
                     stop = length;
@@ -208,9 +208,14 @@ namespace EmbedIO.Utilities
         private static void FindQuality(string text, int start, int end, out int nameEnd, out int weight)
         {
             for (
-                var separator = text.IndexOf(';', start, end - start);
+                var separator = EmbedIO.Internal.StringOperations.IndexOfOrdinal(text, ';', start, end - start);
                 separator >= 0;
-                separator = text.IndexOf(';', separator + 1, end - separator - 1)
+                separator = EmbedIO.Internal.StringOperations.IndexOfOrdinal(
+                    text,
+                    ';',
+                    separator + 1,
+                    end - separator - 1
+                )
             )
             {
                 if (TryParseQuality(text, separator + 1, end, out weight))

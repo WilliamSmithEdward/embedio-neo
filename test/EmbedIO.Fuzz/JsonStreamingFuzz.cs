@@ -232,7 +232,7 @@ internal static class JsonStreamingFuzz
             else
             {
                 var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                if (lines.Length != count || (count > 0 && !text.EndsWith('\n')))
+                if (lines.Length != count || (count > 0 && !text.EndsWith('\n', StringComparison.Ordinal)))
                     throw new StateMachineFailure("json-stream.ndjson-framing", $"expected={count}, actual={lines.Length}");
                 for (var i = 0; i < count; i++)
                 {
@@ -336,7 +336,7 @@ internal static class JsonStreamingFuzz
                 else
                 {
                     var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                    if (lines.Length != count || count > 0 && !text.EndsWith('\n')) throw new InvalidOperationException("NDJSON framing mismatch.");
+                    if (lines.Length != count || count > 0 && !text.EndsWith('\n', StringComparison.Ordinal)) throw new InvalidOperationException("NDJSON framing mismatch.");
                     for (var i = 0; i < count; i++) { using var item = JsonDocument.Parse(lines[i]); CheckItem(item.RootElement, i); }
                 }
                 static void CheckItem(JsonElement item, int i)

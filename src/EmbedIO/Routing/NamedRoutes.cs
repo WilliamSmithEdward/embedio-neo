@@ -138,7 +138,7 @@ namespace EmbedIO.Routing
                         continue;
                     }
 
-                    var end = segment.IndexOf('}', i + 1);
+                    var end = EmbedIO.Internal.StringOperations.IndexOfOrdinal(segment, '}', i + 1);
                     var key = segment.Substring(i + 1, end - i - 1);
                     var optional = key.EndsWith("?", StringComparison.Ordinal);
 

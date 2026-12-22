@@ -16,7 +16,7 @@ requests, each moving its pins together:
   set decides the Mono runtime the MAUI apps run and the Apple and Android SDK
   packs, so it moves on its own, deliberately, rather than with every SDK patch.
   A set that moves the platform of the Apple packs the MAUI apps build with waits
-  until the macos-26 image lists an Xcode new enough for them. It then also moves
+  until the xcode-27 image lists an Xcode new enough for them. It then also moves
   the Xcode the macOS jobs select and the Apple lock targets.
 - An SDK image move: a Dockerfile pinning `mcr.microsoft.com/dotnet/sdk` by
   digest that still lags the SDK global.json pins, when no SDK move is due.
@@ -107,9 +107,9 @@ MONO_TOOLCHAIN = "Microsoft.NET.Workload.Mono.ToolChain.Current"
 MCR_MANIFEST = "https://mcr.microsoft.com/v2/dotnet/sdk/manifests/{tag}"
 MCR_ACCEPT = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
 # The image the macOS jobs run on, and GitHub's list of what it holds.
-MACOS_IMAGE = "macos-26"
+MACOS_IMAGE = "xcode-27"
 MACOS_IMAGE_README = ("https://raw.githubusercontent.com/actions/runner-images/main/images/macos/"
-                      "macos-26-arm64-Readme.md")
+                      "xcode-27-arm64-Readme.md")
 COOLDOWN = dt.timedelta(days=7)
 KINDS = ("sdk", "workloads", "image")
 # Lock files whose projects need MAUI workloads to restore.

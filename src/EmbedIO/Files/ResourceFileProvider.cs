@@ -72,7 +72,7 @@ namespace EmbedIO.Files
                 return null;
             }
 
-            var lastSlashPos = requestPath.LastIndexOf('/');
+            var lastSlashPos = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(requestPath, '/');
             var name = requestPath.Substring(lastSlashPos + 1);
 
             return MappedResourceInfo.ForFile(

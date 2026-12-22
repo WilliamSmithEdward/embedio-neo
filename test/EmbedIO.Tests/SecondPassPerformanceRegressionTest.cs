@@ -233,7 +233,7 @@ namespace EmbedIO.Tests
                 if (string.IsNullOrEmpty(text)) continue;
                 for (var start = 0; start < text.Length; ordinal++)
                 {
-                    var end = text.IndexOf(',', start);
+                    var end = text.IndexOf(',', start, StringComparison.Ordinal);
                     if (end < 0) end = text.Length;
                     var match = Quality.Match(text, start, end - start);
                     var value = text.Substring(start, (match.Success ? match.Index : end) - start).Trim();

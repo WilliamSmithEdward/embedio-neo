@@ -128,7 +128,7 @@ jobs:
           printf 'code=%s\nsecurity_only=%s\nmaui=%s\nquic_compat=%s\n' "$code" "$security_only" "$maui" "$quic_compat" >> "$GITHUB_OUTPUT"
           printf 'code=%s security_only=%s maui=%s quic_compat=%s\n' "$code" "$security_only" "$maui" "$quic_compat"
 
-  # Build the portable net10.0 EmbedIO.Tests assembly once so all Linux, Windows,
+  # Build the portable net11.0 EmbedIO.Tests assembly once so all Linux, Windows,
   # and macOS test shards execute it directly without repeating dotnet restore/build.
   build-tests:
     name: Build test suite
@@ -152,7 +152,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: embedio-tests-bin
-          path: test/EmbedIO.Tests/bin/Release/net10.0/
+          path: test/EmbedIO.Tests/bin/Release/net11.0/
           retention-days: 1
           if-no-files-found: error
 
@@ -195,7 +195,7 @@ jobs:
           dotnet build test/EmbedIO.QpackInterop/EmbedIO.QpackInterop.csproj -c Release --no-restore
           dotnet restore src/EmbedIO/EmbedIO.csproj --locked-mode
           dotnet build src/EmbedIO/EmbedIO.csproj -c Release --no-restore
-          "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/net10.0/EmbedIO.dll
+          "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/net11.0/EmbedIO.dll
           "$RUNNER_TEMP/qpack-venv/bin/python" test/EmbedIO.QpackInterop/verify.py src/EmbedIO/bin/Release/netstandard2.0/EmbedIO.dll
 
   test-ubuntu:
@@ -221,7 +221,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedio-tests-bin
-          path: test/EmbedIO.Tests/bin/Release/net10.0
+          path: test/EmbedIO.Tests/bin/Release/net11.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: quic-native-linux-x64
@@ -232,7 +232,7 @@ jobs:
           set -euo pipefail
           python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
           python3 native/EmbedIO.Quic.Tls/stage.py asset --output TestResults/quic-test-native --rids linux-x64
-          cp TestResults/quic-test-native/libembedio_quic_tls.so test/EmbedIO.Tests/bin/Release/net10.0/
+          cp TestResults/quic-test-native/libembedio_quic_tls.so test/EmbedIO.Tests/bin/Release/net11.0/
       - name: Install the pinned MsQuic library for the .NET QUIC test client
         shell: bash
         run: |
@@ -268,14 +268,14 @@ jobs:
           export DOTNET_EnableCrashReportOnly=1
           export DOTNET_DbgMiniDumpName="$RUNNER_TEMP/embedio-crash-reports/crash.%p"
           python3 scripts/run_test_shard.py \
-            --assembly test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            --assembly test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll \
             --mode shard --shard "$TEST_SHARD" --total 8 \
             --minimum-total-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" \
             --results-directory TestResults \
             --trx-filename "ubuntu-shard-${TEST_SHARD}.trx" \
             --timeout "$EMBEDIO_REGRESSION_TIMEOUT" \
             --openapi-validator "$RUNNER_TEMP/openapi-venv/bin/openapi-spec-validator" \
-            --openapi-dir test/EmbedIO.Tests/bin/Release/net10.0/openapi \
+            --openapi-dir test/EmbedIO.Tests/bin/Release/net11.0/openapi \
             ${coverage[@]+"${coverage[@]}"}
       - name: Verify ZIP concurrency with a constrained worker pool
         if: matrix.shard == 8
@@ -284,7 +284,7 @@ jobs:
           DOTNET_PROCESSOR_COUNT: 2
         run: |
           set -euo pipefail
-          dotnet test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+          dotnet test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll \
             --filter FullyQualifiedName~Issue491_ZipConcurrency \
             --report-trx --report-trx-filename zip-constrained.trx \
             --results-directory "$GITHUB_WORKSPACE/TestResults/zip-constrained" \
@@ -330,7 +330,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedio-tests-bin
-          path: test/EmbedIO.Tests/bin/Release/net10.0
+          path: test/EmbedIO.Tests/bin/Release/net11.0
       - name: Provision the pinned independent QUIC datagram peer
         shell: bash
         run: python scripts/setup_datagram_peer.py
@@ -346,7 +346,7 @@ jobs:
           coverage=()
           if test "$GITHUB_EVENT_NAME" = push; then coverage=(--coverlet); fi
           python scripts/run_test_shard.py \
-            --assembly test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            --assembly test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll \
             --mode shard --shard "$TEST_SHARD" --total 8 \
             --minimum-total-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" \
             --results-directory TestResults \
@@ -359,7 +359,7 @@ jobs:
         env:
           DOTNET_PROCESSOR_COUNT: 2
         run: |
-          dotnet test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll `
+          dotnet test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll `
             --filter FullyQualifiedName~Issue491_ZipConcurrency `
             --report-trx --report-trx-filename zip-constrained.trx `
             --results-directory "$env:GITHUB_WORKSPACE/TestResults/zip-constrained" `
@@ -432,7 +432,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedio-tests-bin
-          path: test/EmbedIO.Tests/bin/Release/net10.0
+          path: test/EmbedIO.Tests/bin/Release/net11.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: quic-native-osx-arm64
@@ -443,7 +443,7 @@ jobs:
           set -euo pipefail
           python3 -m pip --isolated install --require-hashes --only-binary=:all: -r native/EmbedIO.Quic.Tls/requirements.txt
           python3 native/EmbedIO.Quic.Tls/stage.py asset --output TestResults/quic-test-native --rids osx-arm64
-          cp TestResults/quic-test-native/libembedio_quic_tls.dylib test/EmbedIO.Tests/bin/Release/net10.0/
+          cp TestResults/quic-test-native/libembedio_quic_tls.dylib test/EmbedIO.Tests/bin/Release/net11.0/
       - name: Install the pinned macOS MsQuic library for the .NET QUIC test client
         shell: bash
         env:
@@ -492,7 +492,7 @@ jobs:
             extra+=(--minimum-selected-tests 300)
           fi
           python3 scripts/run_test_shard.py \
-            --assembly test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            --assembly test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll \
             --mode "$TEST_MODE" "${extra[@]}" \
             --minimum-total-tests "$EMBEDIO_MINIMUM_REGRESSION_TESTS" \
             --results-directory TestResults \
@@ -506,7 +506,7 @@ jobs:
           DOTNET_PROCESSOR_COUNT: 2
         run: |
           set -euo pipefail
-          dotnet test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+          dotnet test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll \
             --filter FullyQualifiedName~Issue491_ZipConcurrency \
             --report-trx --report-trx-filename zip-constrained.trx \
             --results-directory "$GITHUB_WORKSPACE/TestResults/zip-constrained" \
@@ -517,7 +517,7 @@ jobs:
         run: |
           set -euo pipefail
           for iteration in 1 2 3 4 5; do
-            dotnet test/EmbedIO.Tests/bin/Release/net10.0/EmbedIO.Tests.dll \
+            dotnet test/EmbedIO.Tests/bin/Release/net11.0/EmbedIO.Tests.dll \
               --filter 'FullyQualifiedName~Issue38_MacAcceptReset|FullyQualifiedName~IncompleteAndDisconnectedClientsDoNotStopHealthyRequests' \
               --report-trx --report-trx-filename "mac-reset-$iteration.trx" \
               --results-directory "$GITHUB_WORKSPACE/TestResults/mac-reset-$iteration" \
@@ -564,7 +564,7 @@ jobs:
       - name: Verify JSON migration compatibility
         run: |
           dotnet restore test/JsonMigrationProbe/JsonMigrationProbe.csproj --locked-mode
-          dotnet run --project test/JsonMigrationProbe/JsonMigrationProbe.csproj -c Release -f net10.0 --no-restore > TestResults/json-migration-net10.log
+          dotnet run --project test/JsonMigrationProbe/JsonMigrationProbe.csproj -c Release -f net11.0 --no-restore > TestResults/json-migration-net11.log
       - name: Compare pinned upstream EmbedIO with both Neo assets
         run: python scripts/compatibility_audit.py
       - name: Verify JSON compatibility on .NET Framework
@@ -675,7 +675,7 @@ jobs:
         run: |
           dotnet restore test/EmbedIO.Quic/EmbedIO.Quic.csproj --locked-mode
           dotnet build test/EmbedIO.Quic/EmbedIO.Quic.csproj -c Release --no-restore -p:RunAnalyzers=true
-          dotnet test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll self-test
+          dotnet test/EmbedIO.Quic/bin/Release/net11.0/EmbedIO.Quic.Development.dll self-test
       - name: Verify formatting
         # Folder mode covers the test and tool projects outside EmbedIO.sln too, the MAUI
         # apps included, without loading them; SDK-generated files are skipped.
@@ -706,10 +706,10 @@ jobs:
           python3 scripts/test_teardown_cost_campaign.py
           dotnet restore test/EmbedIO.LoadBenchmark/EmbedIO.LoadBenchmark.csproj --locked-mode
           dotnet build test/EmbedIO.LoadBenchmark/EmbedIO.LoadBenchmark.csproj -c Release --no-restore -p:RunAnalyzers=true -p:EnforceCodeStyleInBuild=true
-          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll exception-accounting-check
-          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll teardown-accounting-check
-          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll load-failure-check
-          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net10.0/EmbedIO.LoadBenchmark.dll native-census-check
+          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net11.0/EmbedIO.LoadBenchmark.dll exception-accounting-check
+          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net11.0/EmbedIO.LoadBenchmark.dll teardown-accounting-check
+          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net11.0/EmbedIO.LoadBenchmark.dll load-failure-check
+          dotnet test/EmbedIO.LoadBenchmark/bin/Release/net11.0/EmbedIO.LoadBenchmark.dll native-census-check
 
   source-quality:
     name: Source quality (${{ matrix.kind }})
@@ -969,20 +969,20 @@ jobs:
       - name: Verify WebTransport sessions against the peer
         run: >-
           python3 test/EmbedIO.Quic/verify_webtransport_production.py --dotnet "$(command -v dotnet)"
-          --assembly test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll
+          --assembly test/EmbedIO.Quic/bin/Release/net11.0/EmbedIO.Quic.Development.dll
           --peer "$WEBTRANSPORT_PEER" --output TestResults/webtransport-production
       # The same modes in draft-14, the dialect Safari 27 speaks.
       - name: Verify draft-14 WebTransport sessions against the peer
         run: >-
           python3 test/EmbedIO.Quic/verify_webtransport_production.py --dotnet "$(command -v dotnet)"
-          --assembly test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll
+          --assembly test/EmbedIO.Quic/bin/Release/net11.0/EmbedIO.Quic.Development.dll
           --peer "$WEBTRANSPORT_PEER" --output TestResults/webtransport-production-draft14 --dialect draft-14
       # The same modes with HTTP/3 address validation: the server answers every new
       # connection with a Retry, so a session opens only if the peer returns its token.
       - name: Verify WebTransport sessions through a Retry
         run: >-
           python3 test/EmbedIO.Quic/verify_webtransport_production.py --dotnet "$(command -v dotnet)"
-          --assembly test/EmbedIO.Quic/bin/Release/net10.0/EmbedIO.Quic.Development.dll
+          --assembly test/EmbedIO.Quic/bin/Release/net11.0/EmbedIO.Quic.Development.dll
           --peer "$WEBTRANSPORT_PEER" --output TestResults/webtransport-production-retry --address-validation
       # The throwaway test key stays out of the retained logs.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

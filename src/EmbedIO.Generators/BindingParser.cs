@@ -1689,7 +1689,7 @@ namespace EmbedIO.Generators
 
                 else if (indent.Length >= 8)
                     text
-                        .Append(new string(' ', indent.Length - 8))
+                        .Append(' ', indent.Length - 8)
                         .Append(line)
                         .Append('\n');
 

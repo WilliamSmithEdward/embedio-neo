@@ -32,10 +32,10 @@ def digest(path):
 
 def verify_transitive_runtime(lock, version):
     dependencies = json.loads(lock.read_text(encoding="utf-8"))["dependencies"]
-    base = dependencies.get("net10.0")
+    base = dependencies.get("net11.0")
     require(isinstance(base, dict) and bool(base), "Consumer base dependency group is missing")
     for target, delta in dependencies.items():
-        require(target == "net10.0" or target.startswith("net10.0/"), "Unexpected consumer target")
+        require(target == "net11.0" or target.startswith("net11.0/"), "Unexpected consumer target")
         # RID groups record differences, rather than duplicating the base graph.
         group = {**base, **delta}
         core = group.get("EmbedIO-Neo", {})
@@ -139,7 +139,7 @@ def validate(args):
              str(ROOT / "test/EmbedIO.Conformance/drivers/requirements.txt")], "peer-restore", environment)
         if peer_wheel:
             run([peer, "-c", "import cryptography; from cryptography.hazmat.backends.openssl.backend import backend; "
-                 "assert cryptography.__version__ == '50.0.2'; "
+                 "assert cryptography.__version__ == '51.0.1'; "
                  "assert backend.openssl_version_text().startswith('OpenSSL 3.5.9 '); "
                  "print(cryptography.__version__, backend.openssl_version_text())"], "peer-source-wheel-backend", environment)
         if not args.suites_only:

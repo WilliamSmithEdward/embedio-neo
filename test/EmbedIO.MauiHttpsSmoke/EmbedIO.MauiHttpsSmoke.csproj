@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <SmokePlatform Condition="'$(SmokePlatform)' == ''">windows</SmokePlatform>
-    <TargetFramework Condition="'$(SmokePlatform)' == 'windows'">net10.0-windows10.0.19041.0</TargetFramework>
-    <TargetFramework Condition="'$(SmokePlatform)' == 'ios'">net10.0-ios</TargetFramework>
-    <TargetFramework Condition="'$(SmokePlatform)' == 'maccatalyst'">net10.0-maccatalyst</TargetFramework>
-    <TargetFramework Condition="'$(SmokePlatform)' == 'android'">net10.0-android</TargetFramework>
+    <TargetFramework Condition="'$(SmokePlatform)' == 'windows'">net11.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework Condition="'$(SmokePlatform)' == 'ios'">net11.0-ios</TargetFramework>
+    <TargetFramework Condition="'$(SmokePlatform)' == 'maccatalyst'">net11.0-maccatalyst</TargetFramework>
+    <TargetFramework Condition="'$(SmokePlatform)' == 'android'">net11.0-android</TargetFramework>
     <RuntimeIdentifier Condition="'$(SmokePlatform)' == 'windows'">win-x64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(SmokePlatform)' == 'ios'">iossimulator-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(SmokePlatform)' == 'maccatalyst'">maccatalyst-arm64</RuntimeIdentifier>
@@ -22,7 +22,7 @@
     <ApplicationVersion>1</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="'$(SmokePlatform)' == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(SmokePlatform)' == 'ios' or '$(SmokePlatform)' == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="'$(SmokePlatform)' == 'android'">23.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(SmokePlatform)' == 'android'">24.0</SupportedOSPlatformVersion>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained Condition="'$(SmokePlatform)' == 'windows'">true</SelfContained>
@@ -34,8 +34,9 @@
     <CodesignEntitlements Condition="'$(SmokePlatform)' == 'maccatalyst'">Platforms/MacCatalyst/Entitlements.plist</CodesignEntitlements>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
-    <ProjectReference Include="../../src/EmbedIO/EmbedIO.csproj" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+    <!-- Build EmbedIO in Release (Optimize=true) to match NuGet packages and avoid the .NET 11.0.1 CoreCLR interpreter filter bug (dotnet/runtime#137632) in Debug generic async state machines. -->
+    <ProjectReference Include="../../src/EmbedIO/EmbedIO.csproj" SetConfiguration="Configuration=Release" />
     <Compile Include="../Shared/HttpsSmoke.cs" Link="PlatformTests/HttpsSmoke.cs" />
     <MauiAsset Include="../../TestResults/maui-https/certificates/https-server.pfx" LogicalName="https-server.pfx" />
     <AndroidResource Condition="'$(SmokePlatform)' == 'android'" Include="../../TestResults/maui-https/certificates/https-test-root.cer" LogicalName="raw/https_test_root.cer" />

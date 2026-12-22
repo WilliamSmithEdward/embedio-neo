@@ -78,7 +78,7 @@ def main():
     # Freeze managed harness outputs; subsequent editor builds cannot change a running campaign.
     harness = report / "harness"
     run("build", [args.dotnet, "build", "test/EmbedIO.Fuzz", "-c", "Release", "--no-restore"])
-    shutil.copytree(repo / "test/EmbedIO.Fuzz/bin/Release/net10.0", harness,
+    shutil.copytree(repo / "test/EmbedIO.Fuzz/bin/Release/net11.0", harness,
                     ignore=shutil.ignore_patterns("EmbedIO.Quic.dll", "EmbedIO.Quic.pdb"))
     manifest["assemblyHashes"] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in harness.glob("*.dll")}
     save()

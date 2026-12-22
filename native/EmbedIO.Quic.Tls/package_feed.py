@@ -42,7 +42,7 @@ def seal(staged, feed, preview_rid=None, rids=None):
                 groups = {group.attrib.get("targetFramework"): {item.attrib.get("id") for item in group}
                           for group in dependencies}
                 require(groups == {".NETStandard2.0": {"System.ComponentModel.Annotations", "System.Text.Json", "System.Threading.RateLimiting"},
-                                   "net10.0": {"System.Threading.RateLimiting", "EmbedIO-Neo.Quic.Native"}}, "Core runtime dependency groups differ")
+                                   "net11.0": {"System.Threading.RateLimiting", "EmbedIO-Neo.Quic.Native"}}, "Core runtime dependency groups differ")
                 for group in dependencies:
                     require(len(group) == len(groups[group.attrib["targetFramework"]]), "Duplicate core dependency")
                     for item in group:

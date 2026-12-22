@@ -26,11 +26,11 @@ candidate = (ROOT / FLOW).read_text(encoding="utf-8-sig")
 frame = (ROOT / "src/EmbedIO/Net/Internal/Http2/Http2Frame.cs").read_text(encoding="utf-8-sig")
 (out / "Http2ProtocolException.cs").write_text(frame[:frame.index("    internal sealed class Http2Frame")] + "}\n", encoding="utf-8-sig")
 (out / "Program.cs").write_bytes((ROOT / "test/EmbedIO.Performance/Http2FlowBenchmark.cs.txt").read_bytes())
-(out / "Scheduler.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup></Project>')
+(out / "Scheduler.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup></Project>')
 (out / "Labels.resx").write_text('<root><data name="Header" xml:space="preserve"><value>sample,variant,workload,iterations,ns_per_iteration,bytes_per_iteration</value></data></root>')
 with (out / "build.log").open("w") as log:
     subprocess.run(["dotnet", "build", str(out / "Scheduler.csproj"), "-c", "Release"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
-binary = out / "bin/Release/net10.0/Scheduler.dll"
+binary = out / "bin/Release/net11.0/Scheduler.dll"
 manifest = {"baseline_commit": base_commit, "candidate_utf8_sha256": hashlib.sha256(candidate.encode()).hexdigest(),
             "baseline_utf8_sha256": hashlib.sha256(baseline.encode()).hexdigest(),
             "runner_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),

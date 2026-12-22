@@ -182,7 +182,7 @@ namespace EmbedIO.Routing
 
                 while (true)
                 {
-                    var openPosition = segment.IndexOf('{', position);
+                    var openPosition = EmbedIO.Internal.StringOperations.IndexOfOrdinal(segment, '{', position);
 
                     if (openPosition < 0)
                     {
@@ -236,7 +236,7 @@ namespace EmbedIO.Routing
                 next = start;
 
                 // Look for end of spec, bail out if not found.
-                var closePosition = segment.IndexOf('}', start);
+                var closePosition = EmbedIO.Internal.StringOperations.IndexOfOrdinal(segment, '}', start);
 
                 if (closePosition < 0)
                     return new FormatException("Route syntax error: unclosed parameter specification.");
@@ -333,7 +333,7 @@ namespace EmbedIO.Routing
                 if (position >= length)
                     break;
 
-                var slashPosition = route.IndexOf('/', position);
+                var slashPosition = EmbedIO.Internal.StringOperations.IndexOfOrdinal(route, '/', position);
 
                 if (slashPosition < 0)
                 {

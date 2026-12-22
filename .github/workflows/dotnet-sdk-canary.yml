@@ -1,7 +1,7 @@
 name: .NET SDK canary
 
 # Informational: it gates nothing. Each Monday, and on demand, builds and tests
-# the branch with the newest .NET 10 SDK and runtime instead of the pinned ones:
+# the branch with the newest .NET 11 SDK and runtime instead of the pinned ones:
 # global.json may roll forward to that SDK, and restore re-evaluates without the
 # lock files. A failure here is an early warning of what the next SDK move
 # (update-dotnet-sdk.yml) will run into, and the job summary lists the SDK, the
@@ -39,11 +39,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Deliberately unpinned: the newest SDK in the 10.0 channel is the point of
+      # Deliberately unpinned: the newest SDK in the 11.0 channel is the point of
       # this job. Nothing it builds is published or reused.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - name: Install pinned Linux QUIC prerequisite
         if: runner.os == 'Linux'
         shell: bash

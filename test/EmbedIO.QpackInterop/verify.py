@@ -20,7 +20,7 @@ def run(capacity, assembly, seed, iterations):
     log_dir = Path("TestResults/qpack-interop")
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{Path(assembly).parent.name}-{capacity}-stderr.log"
-    executable = "test/EmbedIO.QpackInterop/bin/Release/net10.0/EmbedIO.QpackInterop.dll"
+    executable = "test/EmbedIO.QpackInterop/bin/Release/net11.0/EmbedIO.QpackInterop.dll"
     with log_path.open("w", encoding="utf8") as errors:
         process = subprocess.Popen(
             ["dotnet", executable, assembly, str(capacity)],

@@ -304,7 +304,7 @@ internal static class HttpResultsFuzz
 
             if (path == "/nonce")
                 foreach (var body in results)
-                    Require(seenNonces.Add(body[(body.LastIndexOf(':') + 1)..]), "typed-results.nonce-isolation");
+                    Require(seenNonces.Add(body[(body.LastIndexOf(':', StringComparison.Ordinal) + 1)..]), "typed-results.nonce-isolation");
 
             trace.Cover("typed-results.three-clients-overlap");
         }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 
 namespace EmbedIO.Internal
 {
@@ -23,7 +24,18 @@ namespace EmbedIO.Internal
 
     internal static class StringOperations
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int IndexOfOrdinal(string text, char value) => text.IndexOf(value);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfOrdinal(string text, char value, int startIndex) => text.IndexOf(value, startIndex);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfOrdinal(string text, char value, int startIndex, int count) =>
+            text.IndexOf(value, startIndex, count);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int LastIndexOfOrdinal(string text, char value) => text.LastIndexOf(value);
 
         internal static string ReplaceOrdinal(string text, string oldValue, string? newValue) =>
             text.Replace(oldValue, newValue);

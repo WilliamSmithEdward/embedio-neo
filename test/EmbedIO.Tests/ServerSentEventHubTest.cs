@@ -205,8 +205,8 @@ namespace EmbedIO.Tests
 
             var value = mode switch
             {
-                "future" => id[..(id.LastIndexOf(':') + 1)] + "999",
-                "canonical" => id[..(id.LastIndexOf(':') + 1)] + "01",
+                "future" => id[..(id.LastIndexOf(':', StringComparison.Ordinal) + 1)] + "999",
+                "canonical" => id[..(id.LastIndexOf(':', StringComparison.Ordinal) + 1)] + "01",
                 "long" => new string('x', 10000),
                 _ => mode
             };

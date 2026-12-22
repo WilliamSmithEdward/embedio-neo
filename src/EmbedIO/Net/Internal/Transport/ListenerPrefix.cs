@@ -40,7 +40,7 @@ namespace EmbedIO.Net.Internal
 
             if (begin >= uri.Length) throw new ArgumentException("No host specified.");
 
-            var path = uri.IndexOf('/', begin);
+            var path = EmbedIO.Internal.StringOperations.IndexOfOrdinal(uri, '/', begin);
 
             if (path < 0) throw new ArgumentException("No path specified.");
 

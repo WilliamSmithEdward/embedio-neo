@@ -394,7 +394,7 @@ class WorkloadTests(unittest.TestCase):
             with self.subTest(image=image):
                 move, notes = self.choose_for(self.apple_feed(*image))
                 self.assertIsNone(move)
-                self.assertTrue(any("10.0.402 waits for Xcode 27.1 on macos-26, which lists up to" in n for n in notes), notes)
+                self.assertTrue(any("10.0.402 waits for Xcode 27.1 on xcode-27, which lists up to" in n for n in notes), notes)
 
     def test_the_oldest_stable_xcode_new_enough_is_taken(self):
         move, _ = self.choose_for(self.apple_feed("27.2", "27.1.1", "27.1", "26.6 (default)"))
@@ -822,7 +822,7 @@ class AppleMoveTests(unittest.TestCase):
         changed, notes = self.prepare()
         self.assertFalse(changed)
         self.assertFalse(self.out.exists())
-        self.assertEqual(notes, ["Workload set 10.0.402 waits for Xcode 27.1 on macos-26, which lists up to 26.6.",
+        self.assertEqual(notes, ["Workload set 10.0.402 waits for Xcode 27.1 on xcode-27, which lists up to 26.6.",
                                  "Workload set 10.0.401 stays for now."])
 
     def edit(self, field=None, value=None, path=None, text=None):

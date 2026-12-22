@@ -44,6 +44,27 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14.6'
+      - name: Prepare main baseline archive
+        id: main-baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          results=TestResults/http1-closure
+          mkdir -p "$results/main"
+          git fetch --no-tags https://github.com/WilliamSmithEdward/embedio-neo.git main
+          git rev-parse FETCH_HEAD > "$results/main-commit.txt"
+          git archive FETCH_HEAD --output "$results/main.tar"
+          tar -xf "$results/main.tar" -C "$results/main"
+          if cmp -s global.json "$results/main/global.json"; then
+            echo "same-sdk=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "same-sdk=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install main baseline .NET SDK
+        if: steps.main-baseline.outputs.same-sdk == 'false'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: TestResults/http1-closure/main/global.json
       - name: Observe current source and compare released and main baselines
         shell: bash
         run: |
@@ -51,7 +72,6 @@ jobs:
           results=TestResults/http1-closure
           root="$PWD"
           if test "$RUNNER_OS" = Windows; then root="$(cygpath -m "$PWD")"; fi
-          mkdir -p "$results/main"
           git rev-parse HEAD > "$results/current-commit.txt"
           dotnet --info > "$results/runtime.txt"
           dotnet restore EmbedIO.sln --locked-mode
@@ -63,7 +83,7 @@ jobs:
           probe=test/EmbedIO.Http1ClosureProbe/EmbedIO.Http1ClosureProbe.csproj
           dotnet restore "$probe" --locked-mode
           dotnet run --project "$probe" -c Release --no-restore \
-            -p:CorePath="$root/src/EmbedIO/bin/Release/net10.0/EmbedIO.dll" | tee "$results/current-public.log"
+            -p:CorePath="$root/src/EmbedIO/bin/Release/net11.0/EmbedIO.dll" | tee "$results/current-public.log"
           dotnet run --project "$probe" -c Release --no-restore \
             -p:CorePath="$root/src/EmbedIO/bin/Release/netstandard2.0/EmbedIO.dll" | tee "$results/legacy-public.log"
           package="$results/embedio-neo.1.0.3.nupkg"
@@ -71,14 +91,17 @@ jobs:
           python -c 'import hashlib,sys,zipfile; p=sys.argv[1]; assert hashlib.sha256(open(p,"rb").read()).hexdigest()=="2121f6dd0600557a8bff6a594f4b5d550d0cff643e1f9ad46a49543e3901a315"; zipfile.ZipFile(p).extractall(sys.argv[2])' "$package" "$results/released"
           dotnet run --project "$probe" -c Release --no-restore \
             -p:CorePath="$root/$results/released/lib/net10.0/EmbedIO.dll" | tee "$results/released-public.log"
-          git fetch --no-tags https://github.com/WilliamSmithEdward/embedio-neo.git main
-          git rev-parse FETCH_HEAD > "$results/main-commit.txt"
-          git archive FETCH_HEAD --output "$results/main.tar"
-          tar -xf "$results/main.tar" -C "$results/main"
-          dotnet restore "$results/main/src/EmbedIO/EmbedIO.csproj" --locked-mode
-          dotnet build "$results/main/src/EmbedIO/EmbedIO.csproj" -c Release --no-restore
+          (
+            cd "$results/main"
+            dotnet restore src/EmbedIO/EmbedIO.csproj --locked-mode
+            dotnet build src/EmbedIO/EmbedIO.csproj -c Release --no-restore
+          )
+          main_core="$root/$results/main/src/EmbedIO/bin/Release/net11.0/EmbedIO.dll"
+          if [ ! -f "$results/main/src/EmbedIO/bin/Release/net11.0/EmbedIO.dll" ]; then
+            main_core="$root/$results/main/src/EmbedIO/bin/Release/net10.0/EmbedIO.dll"
+          fi
           dotnet run --project "$probe" -c Release --no-restore \
-            -p:CorePath="$root/$results/main/src/EmbedIO/bin/Release/net10.0/EmbedIO.dll" | tee "$results/main-public.log"
+            -p:CorePath="$main_core" | tee "$results/main-public.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

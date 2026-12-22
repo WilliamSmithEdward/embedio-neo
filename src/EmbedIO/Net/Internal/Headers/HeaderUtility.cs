@@ -30,7 +30,7 @@ namespace EmbedIO.Net.Internal
 
             while (true)
             {
-                var separator = contentType.IndexOf(';', start);
+                var separator = EmbedIO.Internal.StringOperations.IndexOfOrdinal(contentType, ';', start);
                 var partStart = start;
                 var partEnd = separator < 0 ? contentType.Length : separator;
 

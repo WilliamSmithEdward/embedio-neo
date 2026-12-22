@@ -36,8 +36,8 @@ namespace EmbedIO.Net.Internal
             foreach (var c in value)
                 if (c <= 32 || c >= 127 || c == '/' || c == '\\' || c == '?' || c == '#' || c == '@') return false;
 
-            var colon = value.LastIndexOf(':');
-            var bracket = value.LastIndexOf(']');
+            var colon = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(value, ':');
+            var bracket = EmbedIO.Internal.StringOperations.LastIndexOfOrdinal(value, ']');
 
             if (bracket >= 0 && (value[0] != '[' || (bracket + 1 < value.Length && value[bracket + 1] != ':')))
                 return false;

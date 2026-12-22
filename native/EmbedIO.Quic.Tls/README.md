@@ -41,7 +41,7 @@ their previous provider. Runtime assets are built into the asset-only
 it, and .NET Standard dependencies remain unchanged. CI and Publish include all six
 runtime assets, and CI runs the package consumers on each of the six runtime
 identifiers. They passed once on macOS 14, and CI also runs them on the oldest
-glibc and musl that .NET 10 supports ([Oldest glibc and musl](#oldest-glibc-and-musl)).
+glibc and musl that .NET 11 supports ([Oldest glibc and musl](#oldest-glibc-and-musl)).
 CI also runs them as ad-hoc signed hardened-runtime macOS apps, Native AOT and JIT
 ([Hardened-runtime macOS apps](../../docs/project/quic-development-and-testing.md#hardened-runtime-macos-apps));
 signing with a Developer ID is not validated, since the project has none.
@@ -212,8 +212,8 @@ development record, and the earlier providers are removed.
 
 ## Oldest glibc and musl
 
-.NET 10's own floors are glibc 2.27 on x64 and Arm64, from Ubuntu 18.04, and musl
-1.2.3, from Alpine 3.17 ([.NET 10 supported OS versions](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md#libc)).
+.NET 11's own floors are glibc 2.27 on x64 and Arm64, from Ubuntu 18.04, and musl
+1.2.3, from Alpine 3.17 ([.NET 11 supported OS versions](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md#libc)).
 The glibc builds need no symbol newer than 2.27, which the audit checks, so .NET's
 floors are the oldest systems the package can run on. The portable workflow's
 `floor` job checks them on each Linux RID:

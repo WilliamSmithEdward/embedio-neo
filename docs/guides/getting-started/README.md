@@ -1,12 +1,12 @@
 # Your first JSON endpoint
 
 Run a small .NET server and get a JSON response in your browser. You need the
-.NET 10 SDK and a terminal.
+.NET 11 SDK (or .NET 10 SDK for published 2.20.0) and a terminal.
 
 ## Create the app
 
 ```sh
-dotnet new console --framework net10.0 --name HelloEmbedIO
+dotnet new console --framework net11.0 --name HelloEmbedIO
 cd HelloEmbedIO
 dotnet add package EmbedIO-Neo
 ```

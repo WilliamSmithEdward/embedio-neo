@@ -1,4 +1,4 @@
-"""Run the package consumers on the oldest glibc or musl that .NET 10 supports.
+"""Run the package consumers on the oldest glibc or musl that .NET 11 supports.
 
 validate.py first builds and checks the consumers on the actual RID. This script then
 starts each consumer's server in a container of the floor image, which holds only the
@@ -165,7 +165,7 @@ def validate(args):
     result = {"passed": True, "rid": args.rid, "libc": {"kind": kind, "version": actual, "report": libc_text},
               "image": image_id, "sdk": sdk, "runtime": runtime_version, "nativeSha256": receipt["nativeSha256"],
               "aotBuiltOnFloor": aot_build, "steps": steps, "leftoverContainers": len(leftovers),
-              "scope": "Package-only portable, RID-specific and Native AOT consumers on the oldest libc .NET 10 supports, "
+              "scope": "Package-only portable, RID-specific and Native AOT consumers on the oldest libc .NET 11 supports, "
                        "with all three cipher profiles and the missing-runtime control. The independent peer ran on the host."}
     (args.output / "receipt.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({"passed": True, "rid": args.rid, "libc": f"{kind} {actual}", "steps": len(steps)}), flush=True)

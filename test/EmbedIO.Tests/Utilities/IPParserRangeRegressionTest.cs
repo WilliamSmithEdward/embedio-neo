@@ -17,7 +17,7 @@ namespace EmbedIO.Tests.Utilities
         {
             ArgumentNullException.ThrowIfNull(first);
             var addresses = IPParser.ParseCidrNotation(cidr).Take(3).Select(x => x.ToString()).ToArray();
-            var prefix = first.Substring(0, first.LastIndexOf('.') + 1);
+            var prefix = first.Substring(0, first.LastIndexOf('.', StringComparison.Ordinal) + 1);
             Assert.That(addresses, Is.EqualTo(new[] { first, prefix + "1", prefix + "2" }));
         }
 

@@ -251,17 +251,19 @@ limits, failure matrix, concurrency fuzzing and cross-target support.
 | --- | --- |
 | NuGet packages | Core: `EmbedIO-Neo`; optional: `EmbedIO-Neo.DependencyInjection`, `EmbedIO-Neo.Jwt`, `EmbedIO-Neo.JsonServer`, `EmbedIO-Neo.Cli`, `EmbedIO-Neo.Testing` |
 | Assembly and namespaces | `EmbedIO`, `EmbedIO.WebApi`, `EmbedIO.Routing`, `EmbedIO.WebSockets`, `EmbedIO.Files`, `EmbedIO.Security`, `EmbedIO.Net` and others |
-| Targets | `net10.0` and `netstandard2.0` |
-| Current source version | 2.20.0, the v2 engine. 2.20.0 adds optional `WebTransportOptions.DatagramMaximumAge` and opt-in `WebTransportOptions.DatagramCongestionFloor` (gated by ACK-delay-adjusted RTT queueing delay), updates wildcard HTTP/3 prefixes to accept translated `:authority` ports behind NAT or port forwarding, hardens compressed HTTP/1.1 JSON stream aborts, and moves runtime dependencies to 11.0.1 (remediating GHSA-jhxf-6qff-p2jg). 2.19.1 coalesces inline HTTP/1.1 output and prevents unfinished responses from completing successfully during concurrent aborts. 2.19.0 resumes HTTP/3 TLS sessions with session tickets, sends consecutive HTTP/3 datagrams in one segmented system call, builds a response's `Headers` collection only when something reads it, keeps an HTTP/3 connection open when a client cancels a request just as the server starts it, and closes connections that break QUIC's stream and frame rules with the error codes RFC 9000 names. 2.18.0 cuts EmbedIO.Quic's HTTP/3 cost per datagram and per request, refuses new HTTP/3 connections before any TLS work under overload, advertises HTTP/3 with Alt-Svc in `EmbedIOCombined`, adds opt-in Retry address validation, reuses each certificate's TLS credential and speaks WebTransport draft-14 for Safari. 2.17.0 runs HTTP/3 on EmbedIO.Quic instead of `System.Net.Quic`; opt-in WebTransport requires 2.17.0+. 2.16.1 keeps the server running when one HTTP/1 request fails. Typed minimal endpoints require 2.16.0+. Typed request binding requires 2.15.0+. Typed results and validation/error helpers require 2.14.0+. Response security headers require 2.13.0+. Resumable tus uploads and method-override browser protection require 2.12.0+. Write idempotency requires 2.11.0+. Output caching requires 2.10.0+. Request validation requires 2.4.0+. Route hooks and enum status overloads require 2.3.0+. Streaming multipart requires 2.1.0+; bearer authentication and controller authorization require 2.2.0+. 1.0.x is the previous major version. |
+| Targets | `net11.0` and `netstandard2.0` on `main` (unreleased; targets upcoming major `3.0.0`); published `2.20.0` targets `net10.0` and `netstandard2.0` |
+| Current source version | `2.20.0` package version on `main` with unreleased v3 `.NET 11` target roll (`net11.0`, SDK `11.0.101`, `LangVersion 14.0`, `AnalysisLevel 11.0`, `Microsoft.Bcl.Cryptography 11.0.1`; see [v2-to-v3 migration guide](docs/compatibility/neo-v2-to-v3.md)). Shipped `2.20.0` (the latest published NuGet package, targeting `net10.0` and `netstandard2.0`) adds optional `WebTransportOptions.DatagramMaximumAge` and opt-in `WebTransportOptions.DatagramCongestionFloor` (gated by ACK-delay-adjusted RTT queueing delay), updates wildcard HTTP/3 prefixes to accept translated `:authority` ports behind NAT or port forwarding, hardens compressed HTTP/1.1 JSON stream aborts, and moves runtime dependencies to 11.0.1 (remediating GHSA-jhxf-6qff-p2jg). 2.19.1 coalesces inline HTTP/1.1 output and prevents unfinished responses from completing successfully during concurrent aborts. 2.19.0 resumes HTTP/3 TLS sessions with session tickets, sends consecutive HTTP/3 datagrams in one segmented system call, builds a response's `Headers` collection only when something reads it, keeps an HTTP/3 connection open when a client cancels a request just as the server starts it, and closes connections that break QUIC's stream and frame rules with the error codes RFC 9000 names. 2.18.0 cuts EmbedIO.Quic's HTTP/3 cost per datagram and per request, refuses new HTTP/3 connections before any TLS work under overload, advertises HTTP/3 with Alt-Svc in `EmbedIOCombined`, adds opt-in Retry address validation, reuses each certificate's TLS credential and speaks WebTransport draft-14 for Safari. 2.17.0 runs HTTP/3 on EmbedIO.Quic instead of `System.Net.Quic`; opt-in WebTransport requires 2.17.0+. 2.16.1 keeps the server running when one HTTP/1 request fails. Typed minimal endpoints require 2.16.0+. Typed request binding requires 2.15.0+. Typed results and validation/error helpers require 2.14.0+. Response security headers require 2.13.0+. Resumable tus uploads and method-override browser protection require 2.12.0+. Write idempotency requires 2.11.0+. Output caching requires 2.10.0+. Request validation requires 2.4.0+. Route hooks and enum status overloads require 2.3.0+. Streaming multipart requires 2.1.0+; bearer authentication and controller authorization require 2.2.0+. 1.0.x is the previous major version. |
 | Install | `dotnet add package EmbedIO-Neo` |
 
 Check which version the project references before you write code. A 1.0.x
 package lacks the v2 engine, HTTP/2, HTTP/3 and every API the guides mark as
 new in Neo v2.
 
-The `net10.0` asset is the full product. The `netstandard2.0` asset has no
-HTTP/3, no HTTP/2 over TLS (no ALPN), no telemetry, no Brotli and no TLS
-certificate selector. Target `net10.0` unless you must support an old runtime.
+The modern .NET asset (`net11.0` on `main`; `net10.0` in published `2.20.0`) is
+the full product. The `netstandard2.0` asset has no HTTP/3, no HTTP/2 over TLS
+(no ALPN), no telemetry, no Brotli and no TLS certificate selector. Target
+`net11.0` (or `net10.0` on published `2.20.0`) unless you must support an old
+runtime.
 
 ## 2. A complete working server
 
@@ -370,8 +372,8 @@ Select with `options.WithMode(HttpListenerMode.X)`:
 
 | Mode | Serves | Requirements |
 | --- | --- | --- |
-| `EmbedIO` (default) | HTTP/1.1 and HTTP/2 over TCP | HTTP/2 needs TLS with ALPN (`net10.0` asset) or cleartext prior knowledge |
-| `EmbedIOHttp3` | HTTP/3 over QUIC/UDP only | `net10.0`, HTTPS prefixes, a certificate with its private key, TLS 1.3; EmbedIO.Quic uses owned native TLS assets on Unix and Schannel on Windows; packages through 2.16.1 use `System.Net.Quic` |
+| `EmbedIO` (default) | HTTP/1.1 and HTTP/2 over TCP | HTTP/2 needs TLS with ALPN (modern .NET asset: `net11.0` on `main`, `net10.0` in `2.20.0`) or cleartext prior knowledge |
+| `EmbedIOHttp3` | HTTP/3 over QUIC/UDP only | Modern .NET asset (`net11.0` on `main`, `net10.0` in `2.20.0`), HTTPS prefixes, a certificate with its private key, TLS 1.3; EmbedIO.Quic uses owned native TLS assets on Unix and Schannel on Windows; packages through 2.16.1 use `System.Net.Quic` |
 | `EmbedIOCombined` | Both of the above on the same HTTPS prefixes | Everything HTTP/3 needs; both bindings must succeed |
 
 - HTTP/2 needs no opt-in in the default mode.
@@ -442,13 +444,13 @@ EmbedIO.Quic generic transport core is under `src/EmbedIO.Quic`. Its separate
 `EmbedIO.Quic.Development` host is under `test/EmbedIO.Quic`, references the actual
 library HTTP/3 protocol and uses a legacy development OpenSSL loader, the private
 OpenSSL 3.5.9 boundary on Unix, or the Windows SDK recordless Schannel
-interface for TLS. The .NET 10 library asset compiles the
+interface for TLS. The modern .NET (`net11.0`) library asset compiles the
 same internal engine sources; the standalone `EmbedIO.Quic` project remains an
 independent build boundary. The host no longer compiles copies of the HTTP/3 codecs. The Windows development profile uses owned non-exportable CNG RSA/ECDSA
 credentials and negotiates AES-128-GCM/SHA-256 or AES-256-GCM/SHA-384. The packet core
 also implements ChaCha20-Poly1305/SHA-256, exercised through the OpenSSL peer profile;
 Windows Schannel does not advertise that profile. Its Schannel implementation compiles in the
-.NET 10 library under `Net/Internal/Http3/Tls`, with certificate-source and TLS-policy
+modern .NET (`net11.0`) library under `Net/Internal/Http3/Tls`, with certificate-source and TLS-policy
 integration exercised by the actual WebServer fixture. Windows client-certificate
 policies now have direct controller, chain, callback and revocation checks. Packet
 payloads use .NET AES-GCM or ChaCha20-Poly1305, and key derivation uses .NET HKDF;
@@ -459,7 +461,7 @@ packet cipher profiles retain their hash and header key across key updates, with
 connection-wide authentication-failure limits. Non-exportable keys on Linux and
 macOS remain pending. The standalone
 core and development host remain nonpackable. .NET Standard compilation remains
-unchanged. Ordinary .NET 10 HTTP/3 and combined listeners
+unchanged. Ordinary modern .NET HTTP/3 and combined listeners
 select EmbedIO.Quic and its runtime packages carry the owned Unix TLS library.
 The fuzz harness exercises the library's engine source. It includes
 loss recovery, NewReno congestion control and an H3/WebTransport echo adapter with
@@ -712,7 +714,7 @@ file types. Guide: [OpenAPI documents](docs/guides/openapi.md).
   reflection. EMBEDIO015 reports unsupported settings/models/reflection-dependent
   rules. OpenAPI overlays request-only constraints; string minimums conservatively
   account for UTF-16 versus Unicode code-point length and retain exact extensions.
-- .NET Standard 2.0 adds pinned System.ComponentModel.Annotations 5.0.0; .NET 10
+- .NET Standard 2.0 adds pinned System.ComponentModel.Annotations 5.0.0; modern .NET (`net11.0` on `main`, `net10.0` in `2.20.0`)
   uses built-in annotations. Keep the guide, fuzz campaign and AOT smoke current.
   Guide: [request validation](docs/guides/request-validation.md).
 
@@ -781,7 +783,7 @@ Guide: [streaming multipart uploads](docs/guides/streaming-multipart.md).
 - Cookies: `Response.SetCookie(cookie)` or `SetCookie(cookie, CookieSameSiteMode.Lax)`.
   `CookieSameSiteMode.None` requires a Secure cookie.
 - Dynamic responses are compressed automatically when the client accepts it. On
-  `net10.0`, Brotli wins ties with gzip.
+  the modern .NET asset (`net11.0` on `main`, `net10.0` in `2.20.0`), Brotli wins ties with gzip.
 - Server-sent events: `var events = context.OpenEventStream();` then
   `events.WriteAsync(data, eventName)`. See [progress events](docs/user-reports/progress-events.md).
 - An unhandled exception becomes an empty 500. Use
@@ -1023,7 +1025,7 @@ Guide: [bearer authentication and authorization](docs/guides/bearer-authenticati
   `loggerFactory.ForwardEmbedIODiagnostics()` forwards it to
   `Microsoft.Extensions.Logging`; dispose the returned registration after the
   server stops.
-- `WithTelemetry()` (`net10.0` only) enables the `EmbedIO.Server` Meter and
+- `WithTelemetry()` (modern .NET asset only: `net11.0` on `main`, `net10.0` in `2.20.0`) enables the `EmbedIO.Server` Meter and
   ActivitySource with standard `http.server.*` instruments.
 
 Guide: [metrics and tracing](docs/guides/telemetry.md).
@@ -1066,7 +1068,7 @@ Guide: [health and readiness](docs/guides/health-checks.md).
 
 ## 16. Trimming and Native AOT
 
-- Supported on the `net10.0` asset only.
+- Supported on the modern .NET asset only (`net11.0` on `main`, `net10.0` in `2.20.0`).
 - Reflection-based controller registration (`WithController<T>()`) does not work.
   Use the source generator, which ships inside the package:
 
@@ -1252,7 +1254,7 @@ bounded and owned by the serialized connection. Windows retains Schannel.
 HTTP/3 provider selection and native package delivery shipped in 2.17.0;
 the binding and package behavior are described below.
 The native runtime package and the package-only consumers shipped in 2.17.0. CI runs
-the consumers on all six RIDs and on the oldest glibc and musl that .NET 10 supports.
+the consumers on the oldest glibc and musl that .NET 11 supports (glibc 2.27 and musl 1.2.3, unchanged from .NET 10; Publish builds and checks all six RIDs, while CI drops `osx-x64` to avoid runner contention).
 Build instructions and the exact archive pin are in
 [`native/EmbedIO.Quic.Tls`](native/EmbedIO.Quic.Tls/README.md). The portable CI job
 runs independent wire, SNI, publication, mutual TLS and bounded mutation checks on
@@ -1299,7 +1301,7 @@ receipts are retained as package inputs. The owned `EmbedIO-Neo.Quic.Native`
 project stages exactly six Linux/macOS x64/ARM64 RIDs by default and checks the
 packed native bytes, license, manifest and source identity. It stays outside the
 ordinary solution and ships alongside the six managed packages. Since 2.17.0,
-the .NET 10 core depends on this asset-only package at the same version; native
+the modern .NET core depends on this asset-only package at the same version; native
 runtime assets remain outside the legacy .NET Standard package graph.
 
 The portable workflow now builds on matching hardware, assembles one runtime
@@ -1312,7 +1314,7 @@ A local musl x64 preview passed the initial six JIT/AOT cipher profiles; exact
 later repeats are recorded in the development guide. Single-RID preview switches
 are local development aids, not distribution acceptance. CI runs all six RIDs, and
 the final-payload scans, browser sessions and 30-minute endurance runs passed. The
-consumers also run on glibc 2.27 and musl 1.2.3, .NET 10's floors, and as ad-hoc
+consumers also run on glibc 2.27 and musl 1.2.3, .NET 11's floors (unchanged from .NET 10), and as ad-hoc
 signed hardened-runtime macOS apps. Developer ID signing is not validated (the project
 has no Developer ID). These native package changes shipped in 2.17.0; their HTTP/3
 startup, warm and tail latency on Windows and Linux are in the
@@ -1429,7 +1431,7 @@ The model, actual WebServer regression, independent-peer and fuzz evidence is in
 the development/testing record. The open-issue audit remains outstanding.
 
 
-The .NET 10 core declares the owned `EmbedIO-Neo.Quic.Native`
+The modern .NET core declares the owned `EmbedIO-Neo.Quic.Native`
 runtime dependency. It has no managed runtime-wrapper assembly; Windows still
 uses Schannel. .NET Standard dependency groups remain unchanged. Package-only
 applications and the development host reference only the core package, and their
@@ -1452,7 +1454,7 @@ fail before binding; the server no longer needs BCL QUIC to be available on this
 path. Normal package consumers prove portable/RID/AOT delivery and missing-runtime
 refusal without an injected binding. The private macOS build targets 14.0, and the
 package consumers passed on macOS 14. On Linux they also run on the oldest glibc and
-musl .NET 10 supports, glibc 2.27 (Ubuntu 18.04) and musl 1.2.3 (Alpine 3.17). A
+musl .NET 11 supports, glibc 2.27 (Ubuntu 18.04) and musl 1.2.3 (Alpine 3.17). A
 Native AOT app runs only on the glibc it was built against or a newer one, so
 publish it on the oldest distribution you deploy to. A hardened-runtime macOS app
 must sign `libembedio_quic_tls.dylib` with its own Team ID (library validation). JIT

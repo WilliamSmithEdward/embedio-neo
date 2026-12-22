@@ -115,7 +115,7 @@ namespace EmbedIO.WebApi
                         if (++parts > RequestBindingValues.MaxValues)
                             throw RequestBindingValues.Failure(parameterName, "Too many cookie fields.");
 
-                        var end = field.IndexOf(';', offset);
+                        var end = EmbedIO.Internal.StringOperations.IndexOfOrdinal(field, ';', offset);
 
                         if (end < 0) end = field.Length;
 

@@ -20,11 +20,11 @@ namespace EmbedIO.Net.Internal
 
             for (var start = query[0] == '?' ? 1 : 0; ;)
             {
-                var end = query.IndexOf('&', start);
+                var end = EmbedIO.Internal.StringOperations.IndexOfOrdinal(query, '&', start);
 
                 if (end < 0) end = query.Length;
 
-                var equals = query.IndexOf('=', start, end - start);
+                var equals = EmbedIO.Internal.StringOperations.IndexOfOrdinal(query, '=', start, end - start);
 
                 if (equals < 0) result.Add(null, WebUtility.UrlDecode(query.Substring(start, end - start)));
 

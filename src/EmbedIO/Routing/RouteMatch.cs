@@ -148,7 +148,7 @@ namespace EmbedIO.Routing
 
         /// <inheritdoc />
         public bool TryGetValue(string key,
-#if NET10_0
+#if NET10_0_OR_GREATER
             [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)]
 #endif
             out string value)
