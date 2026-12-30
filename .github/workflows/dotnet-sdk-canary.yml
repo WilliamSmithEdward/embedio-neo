@@ -1,6 +1,6 @@
 name: .NET SDK canary
 
-# Informational: it gates nothing. Each Monday, and on demand, builds and tests
+# Informational: it gates nothing. On the first Tuesday of each month, and on demand, builds and tests
 # the branch with the newest .NET 11 SDK and runtime instead of the pinned ones:
 # global.json may roll forward to that SDK, and restore re-evaluates without the
 # lock files. A failure here is an early warning of what the next SDK move
@@ -9,7 +9,7 @@ name: .NET SDK canary
 
 on:
   schedule:
-    - cron: "47 5 * * 1"
+    - cron: "47 5 * * 2"
   workflow_dispatch:
 
 permissions:
@@ -27,8 +27,26 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
+  schedule-gate:
+    name: Check first Tuesday of the month
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.schedule.outputs.run }}
+    steps:
+      - name: Check first Tuesday of the month
+        id: schedule
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" != "schedule" ] || [ "$(date -u +%-d)" -le 7 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   canary:
     name: Newest SDK (${{ matrix.os }})
+    needs: [schedule-gate]
+    if: needs.schedule-gate.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
